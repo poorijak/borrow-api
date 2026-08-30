@@ -45,4 +45,4 @@ EXPOSE 3000
 ENV NODE_ENV=production
 
 # คำสั่งสำหรับรัน NestJS Application (ใช้ compiled JavaScript)
-CMD ["node", "dist/main"]
+CMD ["node", "dist/src/main"]
