@@ -29,11 +29,12 @@ FROM node:22-alpine AS production
 # กำหนด Working Directory ภายใน Container
 WORKDIR /app
 
-# Copy package files
+# Copy package files และ prisma schema
 COPY package*.json ./
+COPY prisma ./prisma/
 
-# ติดตั้งเฉพาะ production dependencies
-RUN npm ci --only=production && npm cache clean --force
+# ติดตั้งเฉพาะ production dependencies และ generate prisma client
+RUN npm ci --only=production && npx prisma generate && npm cache clean --force
 
 # Copy โค้ดที่ compiled แล้วจาก builder stage
 COPY --from=builder /app/dist ./dist
