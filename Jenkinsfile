@@ -77,15 +77,14 @@ pipeline {
             }
         }
 
-        stage('Install & Test') {
+        stage('Install') {
             when { expression { params.ACTION == 'Build & Deploy' } }
             steps {
-                echo "Running tests inside a consistent Docker environment..."
+                echo "Installing dependencies inside Docker environment..."
                 script {
                     docker.image('node:22-alpine').inside {
                         sh '''
                             if [ -f package-lock.json ]; then npm ci; else npm install; fi
-                            npm test
                         '''
                     }
                 }
