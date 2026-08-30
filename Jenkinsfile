@@ -35,19 +35,19 @@ def sendNotificationToN8n(String status, String stageName, String imageTag, Stri
 pipeline {
     agent any
 
-    options { 
-        skipDefaultCheckout(true) 
+    options {
+        skipDefaultCheckout(true)
     }
 
     environment {
         DOCKER_HUB_CREDENTIALS_ID = 'dockerhub-cred'
-        DOCKER_REPO               = "poorijak556/borrow-cmm-api"
+        DOCKER_REPO               = 'poorijak556/borrow-cmm-api'
 
-        DEV_APP_NAME              = "borrow-api-dev"
-        DEV_HOST_PORT             = "3001"
+        DEV_APP_NAME              = 'borrow-api-dev'
+        DEV_HOST_PORT             = '3001'
 
-        PROD_APP_NAME             = "borrow-api-prod"
-        PROD_HOST_PORT            = "3000"
+        PROD_APP_NAME             = 'borrow-api-prod'
+        PROD_HOST_PORT            = '3000'
 
         // ========================================================
         // [NEW] เพิ่มตัวแปรสำหรับ Remote Server
@@ -64,7 +64,6 @@ pipeline {
     }
 
     stages {
-
         // =================================================================
         // BUILD STAGES: (ไม่มีการเปลี่ยนแปลง)
         // =================================================================
@@ -72,7 +71,7 @@ pipeline {
         stage('Checkout') {
             when { expression { params.ACTION == 'Build & Deploy' } }
             steps {
-                echo "Checking out code..."
+                echo 'Checking out code...'
                 checkout scm
             }
         }
@@ -80,7 +79,7 @@ pipeline {
         stage('Install') {
             when { expression { params.ACTION == 'Build & Deploy' } }
             steps {
-                echo "Installing dependencies inside Docker environment..."
+                echo 'Installing dependencies inside Docker environment...'
                 script {
                     docker.image('node:22-alpine').inside {
                         sh '''
@@ -97,12 +96,12 @@ pipeline {
                 script {
                     def imageTag = (env.BRANCH_NAME == 'main') ? sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim() : "dev-${env.BUILD_NUMBER}"
                     env.IMAGE_TAG = imageTag
-                    
+
                     docker.withRegistry('https://index.docker.io/v1/', DOCKER_HUB_CREDENTIALS_ID) {
                         echo "Building image: ${DOCKER_REPO}:${env.IMAGE_TAG}"
-                        def customImage = docker.build("${DOCKER_REPO}:${env.IMAGE_TAG}", "--target production .")
-                        
-                        echo "Pushing images to Docker Hub..."
+                        def customImage = docker.build("${DOCKER_REPO}:${env.IMAGE_TAG}", '--target production .')
+
+                        echo 'Pushing images to Docker Hub...'
                         customImage.push()
                         if (env.BRANCH_NAME == 'main') {
                             customImage.push('latest')
@@ -120,7 +119,7 @@ pipeline {
             when {
                 expression { params.ACTION == 'Build & Deploy' }
                 branch 'develop'
-            } 
+            }
             steps {
                 script {
                     // [MODIFIED] สร้าง command string
@@ -132,7 +131,7 @@ pipeline {
                         docker run -d --name ${DEV_APP_NAME} -p ${DEV_HOST_PORT}:3000 ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker ps --filter name=${DEV_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
                     """
-                    
+
                     // [MODIFIED] ใช้ sshagent ห่อ sh command
                     sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                         sh "ssh -o StrictHostKeyChecking=no ${env.REMOTE_USER}@${env.REMOTE_HOST_IP} \"${deployCmd}\""
@@ -164,7 +163,7 @@ pipeline {
             when {
                 expression { params.ACTION == 'Build & Deploy' }
                 branch 'main'
-            } 
+            }
             steps {
                 script {
                     // [MODIFIED] สร้าง command string
@@ -176,7 +175,7 @@ pipeline {
                         docker run -d --name ${PROD_APP_NAME} -p ${PROD_HOST_PORT}:3000 ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker ps --filter name=${PROD_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
                     """
-                    
+
                     // [MODIFIED] ใช้ sshagent ห่อ sh command
                     sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                         sh "ssh -o StrictHostKeyChecking=no ${env.REMOTE_USER}@${env.REMOTE_HOST_IP} \"${deployCmd}\""
@@ -205,9 +204,9 @@ pipeline {
                     def targetAppName = (params.ROLLBACK_TARGET == 'dev') ? DEV_APP_NAME : PROD_APP_NAME
                     def targetHostPort = (params.ROLLBACK_TARGET == 'dev') ? DEV_HOST_PORT : PROD_HOST_PORT
                     def imageToDeploy = "${DOCKER_REPO}:${params.ROLLBACK_TAG.trim()}"
-                    
+
                     echo "ROLLING BACK ${params.ROLLBACK_TARGET.toUpperCase()} on REMOTE server to image: ${imageToDeploy}"
-                    
+
                     // [MODIFIED] สร้าง command string
                     def deployCmd = """
                         docker pull ${imageToDeploy}
@@ -223,7 +222,7 @@ pipeline {
                 }
             }
             post {
-                success { 
+                success {
                     // [MODIFIED] ส่ง IP ของ Remote Server ไปด้วย และต้องดึงตัวแปรมาไว้นอก script block
                     script {
                         def targetAppName = (params.ROLLBACK_TARGET == 'dev') ? env.DEV_APP_NAME : env.PROD_APP_NAME
@@ -240,22 +239,22 @@ pipeline {
             script {
                 // [MODIFIED] การลบ image บน agent (Jenkins server) ยังคงเหมือนเดิม
                 if (params.ACTION == 'Build & Deploy') {
-                    echo "Cleaning up Docker images on agent..."
+                    echo 'Cleaning up Docker images on agent...'
                     try {
                         sh """
                             docker image rm -f ${DOCKER_REPO}:${env.IMAGE_TAG} || true
                             docker image rm -f ${DOCKER_REPO}:latest || true
                         """
                     } catch (err) {
-                        echo "Could not clean up images, but continuing..."
+                        echo 'Could not clean up images, but continuing...'
                     }
                 }
-                echo "Cleaning up workspace..."
+                echo 'Cleaning up workspace...'
                 cleanWs()
             }
         }
         failure {
-            sendNotificationToN8n('failed', "Pipeline Failed", 'N/A', 'N/A', 'N/A', 'N/A') // [MODIFIED]
+            sendNotificationToN8n('failed', 'Pipeline Failed', 'N/A', 'N/A', 'N/A', 'N/A') // [MODIFIED]
         }
     }
 }
