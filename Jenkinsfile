@@ -239,11 +239,13 @@ pipeline {
             script {
                 // [MODIFIED] การลบ image บน agent (Jenkins server) ยังคงเหมือนเดิม
                 if (params.ACTION == 'Build & Deploy') {
-                    echo 'Cleaning up Docker images on agent...'
+                    echo 'Cleaning up Docker images and build cache on agent...'
                     try {
                         sh """
                             docker image rm -f ${DOCKER_REPO}:${env.IMAGE_TAG} || true
                             docker image rm -f ${DOCKER_REPO}:latest || true
+                            docker system prune -f || true
+                            docker builder prune -f || true
                         """
                     } catch (err) {
                         echo 'Could not clean up images, but continuing...'
