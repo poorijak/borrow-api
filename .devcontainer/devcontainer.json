@@ -1,0 +1,17 @@
+{
+  "name": "Borrow API Dev Container",
+  "dockerComposeFile": ["../docker-compose.dev.yaml"],
+  "service": "api",
+  "workspaceFolder": "/app",
+  "shutdownAction": "stopCompose",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "prisma.prisma",
+        "google.antigravity"
+      ]
+    }
+  }
+}
