@@ -3,6 +3,9 @@
 import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
 
+const rawUrl = process.env.DATABASE_URL || '';
+const databaseUrl = rawUrl.replace(/^["']|["']$/g, '').trim();
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
@@ -10,6 +13,6 @@ export default defineConfig({
     seed: 'npx tsx ./prisma/seed.ts',
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    url: databaseUrl,
   },
 });

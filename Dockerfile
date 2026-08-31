@@ -29,9 +29,9 @@ FROM node:22-alpine AS production
 # กำหนด Working Directory ภายใน Container
 WORKDIR /app
 
-# Copy package files และ prisma schema
 COPY package*.json ./
 COPY prisma ./prisma/
+COPY prisma.config.ts ./
 
 # ติดตั้งเฉพาะ production dependencies และ generate prisma client
 RUN npm ci --only=production && npx prisma generate && npm cache clean --force
