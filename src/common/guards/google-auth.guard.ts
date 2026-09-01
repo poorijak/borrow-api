@@ -7,25 +7,33 @@ export class GoogleAuthGurad extends AuthGuard('google') {
     context: ExecutionContext,
   ): IAuthModuleOptions | undefined {
     const req = context.switchToHttp().getRequest();
-    const res = context.switchToHttp().getResponse();
-    const callBackUrl = req.query.callBackUrl;
-    console.log(callBackUrl);
+    const rawCallBackUrl =
+      typeof req.query.callBackUrl === 'string' ? req.query.callBackUrl : '/';
+    const isValidReturnTo =
+      rawCallBackUrl.startsWith('/') &&
+      !rawCallBackUrl.startsWith('//') &&
+      !rawCallBackUrl.startsWith('/\\');
+    const callBackUrl = isValidReturnTo ? rawCallBackUrl : '/';
 
+    const referer = req.headers.referer || req.headers.origin || '';
+    let origin =
+      process.env.FRONTEND_DOMAIN ||
+      process.env.FRONTEND_DEV_URL ||
+      'http://localhost:3000';
 
-    if (typeof callBackUrl === 'string') {
-      const isValid =
-        callBackUrl.startsWith('/') &&
-        !callBackUrl.startsWith('//') &&
-        !callBackUrl.startsWith('/\\');
-      if (isValid) {
-        res.cookie('return_to', callBackUrl, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 5 * 60 * 1000,
-        });
-      }
+    if (referer && typeof referer === 'string') {
+      try {
+        origin = new URL(referer).origin;
+      } catch (e) {}
     }
-    return {}; // คืนค่า options ปกติ
+
+    const stateObj = { origin, returnTo: callBackUrl };
+    const stateBase64 = Buffer.from(JSON.stringify(stateObj)).toString(
+      'base64',
+    );
+
+    return {
+      state: stateBase64,
+    };
   }
 }

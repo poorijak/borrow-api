@@ -3,11 +3,17 @@ import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
 
+const allowOrigins = [
+  'http://localhost:3000',
+  process.env.FRONTEND_DEV_URL,
+  process.env.FRONTEND_DOMAIN,
+].filter(Boolean);
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
   app.enableCors({
-    origin: process.env.FRONTEND_DEV_URL || 'http://localhost:3000',
+    origin: allowOrigins,
     credentials: true,
   });
   app.useGlobalPipes(

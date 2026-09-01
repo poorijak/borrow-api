@@ -1,49 +1,33 @@
-# Build stage - สำหรับ development และ testing
-FROM node:22-alpine AS builder
-
-
-# กำหนด Working Directory ภายใน Container
+FROM node:22-alpine as deps
 WORKDIR /app
+COPY package*.jon ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-# Copy ไฟล์ package.json และ package-lock.json
+FROM node:22-alpine as builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY package*.json ./
-
-# ติดตั้ง Dependencies
-RUN npm install
-
-# Copy โค้ดทั้งหมดในโปรเจกต์
-COPY . .
-
-# ล้าง dist เก่าทิ้งก่อน build
-RUN rm -rf dist
-
-# Generate Prisma Client
+COPY prisma ./prisma
+COPY prisma.config.ts* ./
 RUN npx prisma generate
-
-# Build NestJS Application
+COPY . .
 RUN npm run build
 
-# Production stage - สำหรับ production deployment
 FROM node:22-alpine AS production
-
-# กำหนด Working Directory ภายใน Container
 WORKDIR /app
+
+ENV NODE_ENV=production
 
 COPY package*.json ./
 COPY prisma ./prisma/
-COPY prisma.config.ts ./
+COPY prisma.config.ts* ./
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi \
+    && npx prisma generate \
+    && npm cache clean --force
 
-# ติดตั้งเฉพาะ production dependencies และ generate prisma client
-RUN npm ci --only=production && npx prisma generate && npm cache clean --force
 
-# Copy โค้ดที่ compiled แล้วจาก builder stage
 COPY --from=builder /app/dist ./dist
 
-# กำหนด Port ที่ Container จะทำงาน
+USER node
 EXPOSE 3000
-
-# Set environment variable
-ENV NODE_ENV=production
-
-# คำสั่งสำหรับรัน NestJS Application (ใช้ compiled JavaScript)
 CMD ["node", "dist/src/main"]

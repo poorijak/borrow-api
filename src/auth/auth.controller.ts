@@ -44,12 +44,28 @@ export class AuthController {
 
     const code = this.authService.createOneTimeCode(accessToken, refreshToken)
 
-    const redirectUrl = process.env.FRONTEND_DEV_URL || 'http://localhost:3000';
-    const savedCallbackUrl = req.cookies?.['return_to'] || '/';
+    let targetOrigin =
+      process.env.FRONTEND_DOMAIN ||
+      process.env.FRONTEND_DEV_URL ||
+      'http://localhost:3000';
+    let savedCallbackUrl = '/';
 
-    res.clearCookie('return_to');
+    if (req.query.state && typeof req.query.state === 'string') {
+      try {
+        const decoded = JSON.parse(
+          Buffer.from(req.query.state, 'base64').toString('utf-8'),
+        );
+        if (decoded.origin && typeof decoded.origin === 'string') {
+          targetOrigin = decoded.origin;
+        }
+        if (decoded.returnTo && typeof decoded.returnTo === 'string') {
+          savedCallbackUrl = decoded.returnTo;
+        }
+      } catch (e) {}
+    }
 
-    const targetUrl = `${redirectUrl}/api/auth/callback?code=${code}&return_to=${savedCallbackUrl}`;
+
+    const targetUrl = `${targetOrigin}/api/auth/callback?code=${code}&return_to=${savedCallbackUrl}`;
 
     console.log('Redirecting to:', targetUrl);
     return res.redirect(targetUrl);
@@ -60,7 +76,7 @@ export class AuthController {
     if (!code) {
       throw new UnauthorizedException('Code is required');
     }
-    return this.authService.exchangeCode(code)
+    return this.authService.exchangeCode(code);
   }
 
   @Get('me')
