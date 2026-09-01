@@ -1,9 +1,13 @@
-FROM node:22-alpine as deps
+# =========================================================
+# NestJS Multi-stage Dockerfile (Optimized)
+# =========================================================
+
+FROM node:22-alpine AS deps
 WORKDIR /app
-COPY package*.jon ./
+COPY package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-FROM node:22-alpine as builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package*.json ./
@@ -24,7 +28,6 @@ COPY prisma.config.ts* ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi \
     && npx prisma generate \
     && npm cache clean --force
-
 
 COPY --from=builder /app/dist ./dist
 
