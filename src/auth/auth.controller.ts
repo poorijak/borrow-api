@@ -7,6 +7,7 @@ import {
   Res,
   UnauthorizedException,
   Post,
+  Body,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { GoogleAuthGurad } from '../common/guards/google-auth.guard';
@@ -29,11 +30,11 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly userService: UserService,
-  ) {}
+  ) { }
 
   @Get('google')
   @UseGuards(GoogleAuthGurad)
-  async googleLogin(@Request() req: ExpressRequest, @Res() res: Response) {}
+  async googleLogin(@Request() req: ExpressRequest, @Res() res: Response) { }
 
   @Get('google/callback')
   @UseGuards(GoogleAuthGurad)
@@ -41,25 +42,25 @@ export class AuthController {
     const { accessToken, refreshToken } =
       await this.authService.loginWithGoogle(req.user);
 
-    res.cookie(
-      'accessToken',
-      accessToken,
-      this.authService.getCookieOptions('access'),
-    );
-
-    res.cookie(
-      'refreshToken',
-      refreshToken,
-      this.authService.getCookieOptions('refresh'),
-    );
+    const code = this.authService.createOneTimeCode(accessToken, refreshToken)
 
     const redirectUrl = process.env.FRONTEND_DEV_URL || 'https://localhost:3000';
     const savedCallbackUrl = req.cookies?.['return_to'] || '/';
 
     res.clearCookie('return_to');
 
-    console.log('Redirecting to:', `${redirectUrl}${savedCallbackUrl}`);
-    return res.redirect(`${redirectUrl}${savedCallbackUrl}`);
+    const targetUrl = `${redirectUrl}/api/auth/callback?code=${code}&return_to=${savedCallbackUrl}`;
+
+    console.log('Redirecting to:', targetUrl);
+    return res.redirect(targetUrl);
+  }
+
+  @Post("exchange")
+  exchange(@Body('code') code: string) {
+    if (!code) {
+      throw new UnauthorizedException('Code is required');
+    }
+    return this.authService.exchangeCode(code)
   }
 
   @Get('me')

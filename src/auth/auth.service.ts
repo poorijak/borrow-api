@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { UserService } from 'src/user/user.service';
 import { AccountService } from 'src/user/account.service';
 import { jwtPayload } from '@/types';
+import { randomUUID } from "crypto"
 
 type loginToken = {
   accessToken: string;
@@ -12,11 +13,45 @@ type loginToken = {
 
 @Injectable()
 export class AuthService {
+  private oneTimeCodes = new Map<string, { accessToken: string, refreshToken: string, expiresAt: number }>();
   constructor(
     private readonly jwt: JwtService,
     private readonly userService: UserService,
     private readonly accountService: AccountService,
-  ) {}
+  ) { }
+
+
+  createOneTimeCode(accessToken: string, refreshToken: string): string {
+    const code = randomUUID();
+    const expiresAt = Date.now() + 30 * 1000;
+    this.oneTimeCodes.set(code, { accessToken, refreshToken, expiresAt });
+
+    setTimeout(() => {
+      this.oneTimeCodes.delete(code);
+    }, 30 * 1000);
+
+    return code;
+  }
+
+  exchangeCode(code: string): loginToken {
+    const data = this.oneTimeCodes.get(code);
+    if (!data) {
+      throw new UnauthorizedException('Invalid or expired code');
+    }
+    if (Date.now() > data.expiresAt) {
+      this.oneTimeCodes.delete(code);
+      throw new UnauthorizedException('Code has expired');
+    }
+    this.oneTimeCodes.delete(code);
+
+    return {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+    };
+  }
+
+
+
 
   async loginWithGoogle(googleUser: googleUser): Promise<loginToken> {
     if (!googleUser.email)
@@ -32,7 +67,6 @@ export class AuthService {
     let userRole: string;
     let userEmail: string;
     let userId: string;
-
     if (existingAccount) {
       userId = existingAccount.userId;
       userRole = existingAccount.user.role;
