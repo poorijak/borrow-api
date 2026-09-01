@@ -6,13 +6,7 @@ import { ValidationPipe } from '@nestjs/common';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
-  app.enableCors({
-    origin: [
-      process.env.FRONTEND_URL_LOCAL,
-      process.env.FRONTEND_DOMAIN,
-    ],
-    credentials: true,
-  });
+  app.enableCors({ credentials: true, });
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

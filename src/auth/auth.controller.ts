@@ -53,7 +53,7 @@ export class AuthController {
       this.authService.getCookieOptions('refresh'),
     );
 
-    const redirectUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const redirectUrl = process.env.FRONTEND_DEV_URL || 'http://localhost:3000';
     const savedCallbackUrl = req.cookies?.['return_to'] || '/';
 
     res.clearCookie('return_to');

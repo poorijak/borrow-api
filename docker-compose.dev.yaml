@@ -16,7 +16,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -26,15 +26,16 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile.dev
+      dockerfile: Dockerfile
       target: builder
     container_name: borrow-api
     working_dir: /app
     ports:
-      - "3001:3001"
+      - "3001:3000"
       - "5555:5555"
     volumes:
       - ./src:/app/src
+      - ./prisma:/app/prisma
     depends_on:
       pgdb:
         condition: service_healthy
@@ -50,8 +51,10 @@ services:
     command: >
       sh -c "
         npx prisma generate &&
+        npx prisma migrate deploy &&
         npm run dev
       "
+
     networks:
       - borrow-api-network
 
