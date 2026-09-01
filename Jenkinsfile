@@ -1,9 +1,8 @@
 // =================================================================
-// HELPER FUNCTION: สร้างฟังก์ชันสำหรับส่ง Notification ไปยัง n8n
-// [MODIFIED] เพิ่ม hostIp และเปลี่ยน localhost
+// HELPER FUNCTION: ส่ง Notification ไปยัง n8n Webhook
 // =================================================================
 
-def sendNotificationToN8n(String status, String stageName, String imageTag, String containerName, String hostPort, String hostIp) { // [MODIFIED] Added hostIp
+def sendNotificationToN8n(String status, String stageName, String imageTag, String containerName, String appUrl) {
     script {
         withCredentials([string(credentialsId: 'n8n-webhook', variable: 'N8N_WEBHOOK_URL')]) {
             def payload = [
@@ -13,7 +12,7 @@ def sendNotificationToN8n(String status, String stageName, String imageTag, Stri
                 build    : env.BUILD_NUMBER,
                 image    : "${env.DOCKER_REPO}:${imageTag}",
                 container: containerName,
-                url      : "http://${hostIp}:${hostPort}/", // [MODIFIED] Use hostIp instead of localhost
+                url      : appUrl,
                 timestamp: new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")
             ]
             def body = groovy.json.JsonOutput.toJson(payload)
@@ -44,17 +43,16 @@ pipeline {
         DOCKER_REPO               = 'poorijak556/borrow-cmm-api'
 
         DEV_APP_NAME              = 'borrow-api-dev'
+        DEV_URL                   = 'https://borrow-api-dev.bbxst-hub.dev/'
         DEV_HOST_PORT             = '3001'
 
         PROD_APP_NAME             = 'borrow-api-prod'
+        PROD_URL                  = 'https://borrow-api.bbxst-hub.dev/'
         PROD_HOST_PORT            = '3000'
 
-        // ========================================================
-        // [NEW] เพิ่มตัวแปรสำหรับ Remote Server
-        // ========================================================
-        SSH_CREDENTIALS_ID        = 'remote-deploy-borrow-api' // ID ของ SSH Credential ที่สร้างใน Jenkins
-        REMOTE_USER               = 'deploy'            // User บนเครื่องปลายทาง
-        REMOTE_HOST_IP            = '192.168.1.55' // IP ของเครื่องปลายทาง
+        SSH_CREDENTIALS_ID        = 'remote-deploy-borrow-api'
+        REMOTE_USER               = 'deploy'
+        REMOTE_HOST_IP            = '192.168.1.55'
     }
 
     parameters {
@@ -64,10 +62,6 @@ pipeline {
     }
 
     stages {
-        // =================================================================
-        // BUILD STAGES: (ไม่มีการเปลี่ยนแปลง)
-        // =================================================================
-
         stage('Checkout') {
             when { expression { params.ACTION == 'Build & Deploy' } }
             steps {
@@ -97,18 +91,13 @@ pipeline {
             }
         }
 
-        // =================================================================
-        // DEPLOY STAGES: [MODIFIED]
-        // =================================================================
-
-        stage('Deploy to DEV (Remote Server)') { // [MODIFIED] Changed name
+        stage('Deploy to DEV (Remote Server)') {
             when {
                 expression { params.ACTION == 'Build & Deploy' }
                 branch 'develop'
             }
             steps {
                 script {
-                    // [MODIFIED] สร้าง command string
                     def deployCmd = """
                         echo 'Deploying container ${DEV_APP_NAME} on REMOTE server...'
                         docker pull ${DOCKER_REPO}:${env.IMAGE_TAG}
@@ -120,7 +109,6 @@ pipeline {
                         docker ps --filter name=${DEV_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
                     """
 
-                    // [MODIFIED] ใช้ sshagent ห่อ sh command
                     sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                         sh "ssh -o StrictHostKeyChecking=no ${env.REMOTE_USER}@${env.REMOTE_HOST_IP} \"${deployCmd}\""
                     }
@@ -128,8 +116,7 @@ pipeline {
             }
             post {
                 success {
-                    // [MODIFIED] ส่ง IP ของ Remote Server ไปด้วย
-                    sendNotificationToN8n('success', 'Deploy to DEV (Remote Server)', env.IMAGE_TAG, env.DEV_APP_NAME, env.DEV_HOST_PORT, env.REMOTE_HOST_IP)
+                    sendNotificationToN8n('success', 'Deploy to DEV (Remote Server)', env.IMAGE_TAG, env.DEV_APP_NAME, env.DEV_URL)
                 }
             }
         }
@@ -141,20 +128,18 @@ pipeline {
             }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
-                    // [MODIFIED] อัปเดตข้อความให้ชัดเจนว่าไป Remote
                     input message: "Deploy image tag '${env.IMAGE_TAG}' to PRODUCTION (Remote Server: ${REMOTE_HOST_IP} on port ${PROD_HOST_PORT})?"
                 }
             }
         }
 
-        stage('Deploy to PRODUCTION (Remote Server)') { // [MODIFIED] Changed name
+        stage('Deploy to PRODUCTION (Remote Server)') {
             when {
                 expression { params.ACTION == 'Build & Deploy' }
                 branch 'main'
             }
             steps {
                 script {
-                    // [MODIFIED] สร้าง command string
                     def deployCmd = """
                         echo 'Deploying container ${PROD_APP_NAME} on REMOTE server...'
                         docker pull ${DOCKER_REPO}:${env.IMAGE_TAG}
@@ -166,7 +151,6 @@ pipeline {
                         docker ps --filter name=${PROD_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
                     """
 
-                    // [MODIFIED] ใช้ sshagent ห่อ sh command
                     sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                         sh "ssh -o StrictHostKeyChecking=no ${env.REMOTE_USER}@${env.REMOTE_HOST_IP} \"${deployCmd}\""
                     }
@@ -174,16 +158,12 @@ pipeline {
             }
             post {
                 success {
-                    // [MODIFIED] ส่ง IP ของ Remote Server ไปด้วย
-                    sendNotificationToN8n('success', 'Deploy to PRODUCTION (Remote Server)', env.IMAGE_TAG, env.PROD_APP_NAME, env.PROD_HOST_PORT, env.REMOTE_HOST_IP)
+                    sendNotificationToN8n('success', 'Deploy to PRODUCTION (Remote Server)', env.IMAGE_TAG, env.PROD_APP_NAME, env.PROD_URL)
                 }
             }
         }
 
-        // =================================================================
-        // ROLLBACK STAGE: [MODIFIED]
-        // =================================================================
-        stage('Execute Rollback (Remote)') { // [MODIFIED] Changed name
+        stage('Execute Rollback (Remote)') {
             when { expression { params.ACTION == 'Rollback' } }
             steps {
                 script {
@@ -192,12 +172,11 @@ pipeline {
                     }
 
                     def targetAppName = (params.ROLLBACK_TARGET == 'dev') ? DEV_APP_NAME : PROD_APP_NAME
-                    def targetHostPort = (params.ROLLBACK_TARGET == 'dev') ? DEV_HOST_PORT : PROD_HOST_PORT
+                    def targetUrl = (params.ROLLBACK_TARGET == 'dev') ? DEV_URL : PROD_URL
                     def imageToDeploy = "${DOCKER_REPO}:${params.ROLLBACK_TAG.trim()}"
 
                     echo "ROLLING BACK ${params.ROLLBACK_TARGET.toUpperCase()} on REMOTE server to image: ${imageToDeploy}"
 
-                    // [MODIFIED] สร้าง command string
                     def deployCmd = """
                         docker pull ${imageToDeploy}
                         docker stop ${targetAppName} || true
@@ -206,7 +185,6 @@ pipeline {
                         docker image prune -af || true
                     """
 
-                    // [MODIFIED] ใช้ sshagent ห่อ sh command
                     sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                         sh "ssh -o StrictHostKeyChecking=no ${env.REMOTE_USER}@${env.REMOTE_HOST_IP} \"${deployCmd}\""
                     }
@@ -214,11 +192,10 @@ pipeline {
             }
             post {
                 success {
-                    // [MODIFIED] ส่ง IP ของ Remote Server ไปด้วย และต้องดึงตัวแปรมาไว้นอก script block
                     script {
                         def targetAppName = (params.ROLLBACK_TARGET == 'dev') ? env.DEV_APP_NAME : env.PROD_APP_NAME
-                        def targetHostPort = (params.ROLLBACK_TARGET == 'dev') ? env.DEV_HOST_PORT : env.PROD_HOST_PORT
-                        sendNotificationToN8n('success', "Rollback ${params.ROLLBACK_TARGET.toUpperCase()}", params.ROLLBACK_TAG, targetAppName, targetHostPort, env.REMOTE_HOST_IP)
+                        def targetUrl = (params.ROLLBACK_TARGET == 'dev') ? env.DEV_URL : env.PROD_URL
+                        sendNotificationToN8n('success', "Rollback ${params.ROLLBACK_TARGET.toUpperCase()}", params.ROLLBACK_TAG, targetAppName, targetUrl)
                     }
                 }
             }
@@ -228,7 +205,6 @@ pipeline {
     post {
         always {
             script {
-                // [MODIFIED] การลบ image บน agent (Jenkins server) ยังคงเหมือนเดิม
                 if (params.ACTION == 'Build & Deploy') {
                     echo 'Cleaning up Docker images and build cache on agent...'
                     try {
@@ -247,7 +223,7 @@ pipeline {
             }
         }
         failure {
-            sendNotificationToN8n('failed', 'Pipeline Failed', 'N/A', 'N/A', 'N/A', 'N/A') // [MODIFIED]
+            sendNotificationToN8n('failed', 'Pipeline Failed', 'N/A', 'N/A', 'N/A')
         }
     }
 }
