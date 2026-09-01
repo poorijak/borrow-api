@@ -210,7 +210,7 @@ export class LaboratoryService {
     }
     return await this.prisma.laboratory.delete({ where: { id } });
   }
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron(CronExpression.EVERY_DAY_AT_5AM)
   async handleCleanupLab() {
     this.logger.log('Starting cleanup process...');
     const result = await this.prisma.labBooking.updateMany({

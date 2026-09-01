@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { UserService } from 'src/user/user.service';
 import { AccountService } from 'src/user/account.service';
 import { jwtPayload } from '@/types';
-import { randomUUID } from "crypto"
+import { randomUUID } from 'crypto';
 
 type loginToken = {
   accessToken: string;
@@ -13,13 +13,15 @@ type loginToken = {
 
 @Injectable()
 export class AuthService {
-  private oneTimeCodes = new Map<string, { accessToken: string, refreshToken: string, expiresAt: number }>();
+  private oneTimeCodes = new Map<
+    string,
+    { accessToken: string; refreshToken: string; expiresAt: number }
+  >();
   constructor(
     private readonly jwt: JwtService,
     private readonly userService: UserService,
     private readonly accountService: AccountService,
   ) { }
-
 
   createOneTimeCode(accessToken: string, refreshToken: string): string {
     const code = randomUUID();
@@ -49,9 +51,6 @@ export class AuthService {
       refreshToken: data.refreshToken,
     };
   }
-
-
-
 
   async loginWithGoogle(googleUser: googleUser): Promise<loginToken> {
     if (!googleUser.email)
@@ -139,8 +138,8 @@ export class AuthService {
     const isProd = process.env.NODE_ENV === 'production';
     return {
       httpOnly: true,
-      secure: isProd, // มันจะบอกว่า cookie จะรับได้ใน protocal Https
-      sameSite: isProd ? ('none' as const) : ('lax' as const),
+      secure: isProd,
+      sameSite: 'lax' as const,
       path: '/',
       maxAge: type === 'access' ? 1000 * 60 * 30 : 1000 * 60 * 60 * 24 * 30,
     };

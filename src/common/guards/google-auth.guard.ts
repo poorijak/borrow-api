@@ -12,12 +12,19 @@ export class GoogleAuthGurad extends AuthGuard('google') {
     console.log(callBackUrl);
 
 
-    if (callBackUrl && callBackUrl !== undefined) {
-      res.cookie('return_to', callBackUrl, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 5 * 60 * 1000,
-      });
+    if (typeof callBackUrl === 'string') {
+      const isValid =
+        callBackUrl.startsWith('/') &&
+        !callBackUrl.startsWith('//') &&
+        !callBackUrl.startsWith('/\\');
+      if (isValid) {
+        res.cookie('return_to', callBackUrl, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 5 * 60 * 1000,
+        });
+      }
     }
     return {}; // คืนค่า options ปกติ
   }

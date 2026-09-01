@@ -44,7 +44,7 @@ export class AuthController {
 
     const code = this.authService.createOneTimeCode(accessToken, refreshToken)
 
-    const redirectUrl = process.env.FRONTEND_DEV_URL || 'https://localhost:3000';
+    const redirectUrl = process.env.FRONTEND_DEV_URL || 'http://localhost:3000';
     const savedCallbackUrl = req.cookies?.['return_to'] || '/';
 
     res.clearCookie('return_to');
@@ -55,7 +55,7 @@ export class AuthController {
     return res.redirect(targetUrl);
   }
 
-  @Post("exchange")
+  @Post('exchange')
   exchange(@Body('code') code: string) {
     if (!code) {
       throw new UnauthorizedException('Code is required');

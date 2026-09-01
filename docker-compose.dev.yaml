@@ -36,6 +36,8 @@ services:
     volumes:
       - ./src:/app/src
       - ./prisma:/app/prisma
+      - /app/node_modules
+      - /app/dist
     depends_on:
       pgdb:
         condition: service_healthy
