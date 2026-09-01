@@ -114,7 +114,7 @@ pipeline {
                         docker pull ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker stop ${DEV_APP_NAME} || true
                         docker rm ${DEV_APP_NAME} || true
-                        docker run -d --name ${DEV_APP_NAME} -p ${DEV_HOST_PORT}:3000 --env-file /home/deploy/apps/borrow-api/.env ${DOCKER_REPO}:${env.IMAGE_TAG}
+                        docker run -d --name ${DEV_APP_NAME} -p ${DEV_HOST_PORT}:3000 --env-file /home/deploy/apps/borrow-api/.env --restart unless-stopped ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker exec ${DEV_APP_NAME} npx prisma migrate deploy || true
                         docker image prune -af || true
                         docker ps --filter name=${DEV_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
@@ -160,7 +160,7 @@ pipeline {
                         docker pull ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker stop ${PROD_APP_NAME} || true
                         docker rm ${PROD_APP_NAME} || true
-                        docker run -d --name ${PROD_APP_NAME} -p ${PROD_HOST_PORT}:3000 --env-file /home/deploy/apps/borrow-api/.env ${DOCKER_REPO}:${env.IMAGE_TAG}
+                        docker run -d --name ${PROD_APP_NAME} -p ${PROD_HOST_PORT}:3000 --env-file /home/deploy/apps/borrow-api/.env --restart unless-stopped ${DOCKER_REPO}:${env.IMAGE_TAG}
                         docker exec ${PROD_APP_NAME} npx prisma migrate deploy || true
                         docker image prune -af || true
                         docker ps --filter name=${PROD_APP_NAME} --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
@@ -202,7 +202,7 @@ pipeline {
                         docker pull ${imageToDeploy}
                         docker stop ${targetAppName} || true
                         docker rm ${targetAppName} || true
-                        docker run -d --name ${targetAppName} -p ${targetHostPort}:3000 --env-file /home/deploy/apps/borrow-api/.env ${imageToDeploy}
+                        docker run -d --name ${targetAppName} -p ${targetHostPort}:3000 --env-file /home/deploy/apps/borrow-api/.env --restart unless-stopped ${imageToDeploy}
                         docker image prune -af || true
                     """
 

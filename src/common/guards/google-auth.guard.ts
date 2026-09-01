@@ -9,6 +9,8 @@ export class GoogleAuthGurad extends AuthGuard('google') {
     const req = context.switchToHttp().getRequest();
     const res = context.switchToHttp().getResponse();
     const callBackUrl = req.query.callBackUrl;
+    console.log(callBackUrl);
+    
 
     if (callBackUrl) {
       res.cookie('return_to', callBackUrl, {
