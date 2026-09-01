@@ -105,7 +105,7 @@ export class AuthService {
     const isProd = process.env.NODE_ENV === 'production';
     return {
       httpOnly: true,
-      secure: isProd,
+      secure: isProd, // มันจะบอกว่า cookie จะรับได้ใน protocal Https
       sameSite: isProd ? ('none' as const) : ('lax' as const),
       path: '/',
       maxAge: type === 'access' ? 1000 * 60 * 30 : 1000 * 60 * 60 * 24 * 30,
