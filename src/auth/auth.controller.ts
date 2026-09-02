@@ -67,7 +67,6 @@ export class AuthController {
 
     const targetUrl = `${targetOrigin}/api/auth/callback?code=${code}&return_to=${savedCallbackUrl}`;
 
-    console.log('Redirecting to:', targetUrl);
     return res.redirect(targetUrl);
   }
 
