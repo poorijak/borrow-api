@@ -66,7 +66,7 @@ export class CategoryController {
   @Get(':id')
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
   async find(@Param('id') id: string) {
-    const cate = this.categoryService.getCategoryById(id);
+    const cate = await this.categoryService.getCategoryById(id);
     return cate;
   }
 

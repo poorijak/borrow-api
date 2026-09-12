@@ -199,7 +199,7 @@ model LabBooking {
   detail LabBookingDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id])
-
+ 
   @@index([laboratoryId, slot, bookingDate])
   @@index([detailId])
   @@index([status, expiresAt])

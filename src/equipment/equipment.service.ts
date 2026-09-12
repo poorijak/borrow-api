@@ -53,12 +53,13 @@ export class EquipmentService {
     });
 
     await this.redis.delPattern('equipment:*');
+    await this.redis.delPattern('category:*');
 
     return created;
   }
 
   async updateData(id: string, data: Prisma.EquipmentUpdateInput) {
-    const updated = this.prisma.equipment.update({
+    const updated = await this.prisma.equipment.update({
       where: { id },
       data,
     });
@@ -66,6 +67,41 @@ export class EquipmentService {
     await this.redis.delPattern('equipment:*');
 
     return updated;
+  }
+
+  async getEquipmentTag(equipmentId: string) {
+    const cacheKey = `equipment:tag:${equipmentId}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      console.log('cacheData');
+
+      return cacheData;
+    }
+
+    console.log(equipmentId);
+
+    const equipmentTag = await this.prisma.equipmentTag.findMany({
+      where: {
+        equipmentId,
+      },
+    });
+
+    console.log(equipmentTag);
+
+    await this.redis.set(cacheKey, equipmentTag, 60);
+
+    return equipmentTag;
+  }
+
+  async getEquipmentTagAvailable(equipmentId: string) {
+    return await this.prisma.equipmentTag.count({
+      where: {
+        equipmentId,
+        status: 'available',
+      },
+    });
   }
 
   async getEquipments(params: {
@@ -109,6 +145,7 @@ export class EquipmentService {
           const mainCategoryId = category.mainCategory.id;
           const totalStock = await this.getTotalStock(id);
           const borrowedQty = await this.getBorrowedEquipment(id);
+          const availableQty = await this.getEquipmentTagAvailable(id);
 
           return {
             id,
@@ -117,6 +154,7 @@ export class EquipmentService {
             description,
             totalStock,
             borrowedQty,
+            availableQty,
             status,
             updatedAt: formatDateToDDMMYY(updatedAt),
             subCategory: {
@@ -133,7 +171,7 @@ export class EquipmentService {
     );
   }
 
-  async getEquipmenById(id: string) {
+  async getEquipmentById(id: string) {
     return await this.prisma.equipment.findUnique({ where: { id } });
   }
 
@@ -182,6 +220,7 @@ export class EquipmentService {
             ...eq,
             totalStock: await this.getTotalStock(eq.id),
             borrowedQty: await this.getBorrowedEquipment(eq.id),
+            availableQty: await this.getEquipmentTagAvailable(eq.id),
           })),
         );
         return {
@@ -249,7 +288,7 @@ export class EquipmentService {
 
     const [equipments, totalCount] = await Promise.all([
       this.getEquipments({ skip, limit, where, orderBy }),
-      this.equipmentCount(),
+      this.equipmentCount(where),
     ]);
 
     const result = {
@@ -266,35 +305,15 @@ export class EquipmentService {
     return result;
   }
 
-  async getEquipmentTag(equipmentId: string) {
-    const cacheKey = `equipment:tag:${equipmentId}`;
-
-    const cacheData = await this.redis.get(cacheKey);
-
-    if (cacheData) {
-      return cacheData;
-    }
-
-    const equipmentTag = await this.prisma.equipmentTag.findMany({
-      where: {
-        equipmentId,
-      },
-    });
-
-    await this.redis.set(cacheKey, equipmentTag, 60);
-
-    return equipmentTag;
+  async equipmentCount(where?: Prisma.EquipmentWhereInput) {
+    return await this.prisma.equipment.count({ where });
   }
 
-  async equipmentCount() {
-    return await this.prisma.equipment.count();
-  }
-
-  async updateEquipmnetStatus(id: string, data: Prisma.EquipmentUpdateInput) {
+  async updateEquipmentStatus(id: string, data: Prisma.EquipmentUpdateInput) {
     const equipment = await this.prisma.equipment.findUnique({ where: { id } });
 
     if (!equipment) {
-      throw new NotFoundException('ไม่อุปกรณ์นี้');
+      throw new NotFoundException('ไม่พบอุปกรณ์นี้');
     }
 
     if (equipment.status === data.status) {
@@ -311,7 +330,7 @@ export class EquipmentService {
   }
 
   async deleteEquipment(id: string) {
-    const existingEquipment = await this.getEquipmenById(id);
+    const existingEquipment = await this.getEquipmentById(id);
 
     if (!existingEquipment) {
       throw new NotFoundException('ไม่พบอุปกรณ์นี้');
@@ -324,6 +343,7 @@ export class EquipmentService {
     const updated = await this.prisma.equipment.delete({ where: { id } });
 
     await this.redis.delPattern('equipment:*');
+    await this.redis.delPattern('category:*');
 
     return updated;
   }

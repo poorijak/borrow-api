@@ -56,13 +56,18 @@ export class LaboratoryController {
     return this.laboratoryService.getLaboratoryWithAvailable(query);
   }
 
+  @Get('admin')
+  findAll(@Query() query: GetLaboratoryQueryDto) {
+    return this.laboratoryService.getPaginatedLab(query);
+  }
+
   @Patch(':id')
   @Roles(Role.ADMIN)
   update(
     @Body(new ZodValidationPipe(laboratorySchema)) body: LaboratoryValue,
     @Param('id') id: string,
   ) {
-    return this.laboratoryService.udpate(id, {
+    return this.laboratoryService.update(id, {
       name: body.name,
       image: body.imageKey,
       labCode: body.labCode,
@@ -77,11 +82,6 @@ export class LaboratoryController {
     @Body(new ZodValidationPipe(updateStatusSchema)) body: UpdateStatusSchema,
   ) {
     return this.laboratoryService.updateStatus(id, body);
-  }
-
-  @Get('/admin')
-  findAll(@Query() query: GetLaboratoryQueryDto) {
-    return this.laboratoryService.getPaginatedLab(query);
   }
 
   @Delete(':id')

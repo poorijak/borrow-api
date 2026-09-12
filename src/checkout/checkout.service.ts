@@ -17,7 +17,7 @@ export class CheckoutService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
-  ) { }
+  ) {}
 
   async checkout(data: BorrowValues, currentUser: AuthUser) {
     let requestId: string | null = null;
@@ -87,54 +87,54 @@ export class CheckoutService {
         ...(userBag.equipmentItems.length > 0 &&
           hasSelectedEquipment &&
           equipment && {
-          equipmentDetail: {
-            create: {
-              subjectId: equipment?.subjectId,
-              teacherId: equipment?.teacherId,
-              purpose: equipment?.purpose,
-              additionalItems: equipment?.additionalItems,
-              borrowDate: new Date(equipment?.borrowRange.from),
-              returnDate: new Date(equipment.borrowRange.to),
-              equipmentRequestItems: {
-                createMany: {
-                  data: userBag.equipmentItems
-                    .filter(
-                      (item) =>
-                        item.isSelected === true && item.itemCount > 0,
-                    )
-                    .map((item) => ({
-                      equipmentId: item.equipmentId,
-                      quantity: item.itemCount,
-                    })),
+            equipmentDetail: {
+              create: {
+                subjectId: equipment?.subjectId,
+                teacherId: equipment?.teacherId,
+                purpose: equipment?.purpose,
+                additionalItems: equipment?.additionalItems,
+                borrowDate: new Date(equipment?.borrowRange.from),
+                returnDate: new Date(equipment.borrowRange.to),
+                equipmentRequestItems: {
+                  createMany: {
+                    data: userBag.equipmentItems
+                      .filter(
+                        (item) =>
+                          item.isSelected === true && item.itemCount > 0,
+                      )
+                      .map((item) => ({
+                        equipmentId: item.equipmentId,
+                        quantity: item.itemCount,
+                      })),
+                  },
                 },
               },
             },
-          },
-        }),
+          }),
 
         ...(userBag.labItems.length > 0 &&
           lab && {
-          labBookingDetails: {
-            create: {
-              subjectId: lab.subjectId,
-              teacherId: lab.teacherId,
-              usageDetails: lab.usageDetails,
-              memberNames: lab.memberNames,
-              labBookings: {
-                createMany: {
-                  data: userBag.labItems
-                    .filter((lab) => lab.isSelected)
-                    .map((item) => ({
-                      laboratoryId: item.labId,
-                      bookingDate: item.date,
-                      slot: item.slot,
-                      expiresAt: expiresDate,
-                    })),
+            labBookingDetails: {
+              create: {
+                subjectId: lab.subjectId,
+                teacherId: lab.teacherId,
+                usageDetails: lab.usageDetails,
+                memberNames: lab.memberNames,
+                labBookings: {
+                  createMany: {
+                    data: userBag.labItems
+                      .filter((lab) => lab.isSelected)
+                      .map((item) => ({
+                        laboratoryId: item.labId,
+                        bookingDate: item.date,
+                        slot: item.slot,
+                        expiresAt: expiresDate,
+                      })),
+                  },
                 },
               },
             },
-          },
-        }),
+          }),
       },
     });
   }

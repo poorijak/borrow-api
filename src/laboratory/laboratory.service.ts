@@ -13,6 +13,7 @@ import {
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
 export class LaboratoryService {
@@ -20,13 +21,18 @@ export class LaboratoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
-  ) { }
+    private readonly redis: RedisService,
+  ) {}
 
   async create(data: Prisma.LaboratoryCreateInput) {
-    return await this.prisma.laboratory.create({ data });
+    const created = await this.prisma.laboratory.create({ data });
+
+    await this.redis.delPattern('laboratory:*');
+
+    return created;
   }
 
-  async udpate(id: string, data: Prisma.LaboratoryUpdateInput) {
+  async update(id: string, data: Prisma.LaboratoryUpdateInput) {
     const existingLab = await this.findOne(id);
 
     if (!existingLab) {
@@ -39,14 +45,18 @@ export class LaboratoryService {
       });
 
       if (duplicatedLab) {
-        throw new BadRequestException('ห้องนี้มีอยู่แล้ว กรุณากรอกห้องอืน');
+        throw new BadRequestException('ห้องนี้มีอยู่แล้ว กรุณากรอกห้องอื่น');
       }
     }
 
-    return await this.prisma.laboratory.update({
+    const result = await this.prisma.laboratory.update({
       where: { id: existingLab.id },
       data,
     });
+
+    await this.redis.delPattern('laboratory:*');
+
+    return result;
   }
 
   async availableLabs(bookingDate?: Date, slot?: TimeSlot) {
@@ -69,14 +79,22 @@ export class LaboratoryService {
   }
 
   async checkBusyLab(labId: string, bookingDate: Date, slot: TimeSlot) {
-    const conflic = await this.prisma.labBooking.findUnique({
-      where: { id: labId, bookingDate, slot },
+    const conflic = await this.prisma.labBooking.findFirst({
+      where: { laboratoryId: labId, bookingDate, slot },
     });
 
     return conflic;
   }
 
   async getLaboratory() {
+    const cacheKey = `laboratory:all`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
+
     const labs = await this.prisma.laboratory.findMany({
       select: {
         id: true,
@@ -86,6 +104,8 @@ export class LaboratoryService {
         labCode: true,
       },
     });
+
+    await this.redis.set(cacheKey, labs, 600);
 
     return labs;
   }
@@ -124,7 +144,14 @@ export class LaboratoryService {
       throw new BadRequestException('กรุณาเลือกสถานะใหม่');
     }
 
-    return await this.prisma.laboratory.update({ where: { id }, data });
+    const updated = await this.prisma.laboratory.update({
+      where: { id },
+      data,
+    });
+
+    await this.redis.delPattern('laboratory:*');
+
+    return updated;
   }
 
   async laboratoryCount(where: Prisma.LaboratoryWhereInput) {
@@ -133,6 +160,14 @@ export class LaboratoryService {
 
   async getPaginatedLab(query: GetLaboratoryQueryDto) {
     const { search, status, page = 1, limit = 10 } = query;
+
+    const cacheKey = `laboratory:list:${JSON.stringify(query)}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
 
     const where: Prisma.LaboratoryWhereInput = {};
 
@@ -154,7 +189,7 @@ export class LaboratoryService {
       this.laboratoryCount(where),
     ]);
 
-    return {
+    const result = {
       data: labs,
       meta: {
         totalCount,
@@ -162,6 +197,10 @@ export class LaboratoryService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+
+    await this.redis.set(cacheKey, result, 400);
+
+    return result;
   }
 
   async findAll(params: {
@@ -208,7 +247,12 @@ export class LaboratoryService {
     if (existingLaboratory.image) {
       await this.r2.deleteImage(existingLaboratory.image);
     }
-    return await this.prisma.laboratory.delete({ where: { id } });
+
+    const deleted = await this.prisma.laboratory.delete({ where: { id } });
+
+    await this.redis.delPattern('laboratory:*');
+
+    return deleted;
   }
   @Cron(CronExpression.EVERY_DAY_AT_5AM)
   async handleCleanupLab() {

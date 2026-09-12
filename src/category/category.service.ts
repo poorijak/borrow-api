@@ -3,22 +3,27 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EquipmentCategory, Prisma } from '@prisma/client';
 import { ActiveStatus } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
+import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
 export class CategoryService {
   constructor(
     private readonly prisma: PrismaService,
     private r2: R2Service,
+    private redis: RedisService,
   ) {}
   async createMain(data: Prisma.EquipmentCategoryCreateInput) {
     const cate = await this.prisma.equipmentCategory.create({
       data,
     });
+
+    await this.redis.delPattern('category:*');
+
     return cate;
   }
 
@@ -56,6 +61,9 @@ export class CategoryService {
       },
     });
 
+    await this.redis.delPattern('category:*');
+    await this.redis.delPattern('equipment:*');
+
     return subCate;
   }
 
@@ -66,10 +74,15 @@ export class CategoryService {
       throw new BadRequestException('ไม่พบหมวดหมู่นี้');
     }
 
-    return await this.prisma.equipmentCategory.update({
+    const updated = await this.prisma.equipmentCategory.update({
       where: { id: cate.id },
       data,
     });
+
+    await this.redis.delPattern('category:*');
+    await this.redis.delPattern('equipment:*');
+
+    return updated;
   }
 
   async getCategories(params: {
@@ -94,7 +107,7 @@ export class CategoryService {
         },
       });
 
-      return cate.map(
+      const mainCate = cate.map(
         ({
           id,
           title,
@@ -118,6 +131,8 @@ export class CategoryService {
           };
         },
       );
+
+      return mainCate;
     } catch (error) {
       console.error(error);
 
@@ -158,15 +173,35 @@ export class CategoryService {
       id,
       title,
       updatedAt: formatDateToDDMMYY(updatedAt),
-      equipmentCout: _count.equipment,
+      equipmentCount: _count.equipment,
     }));
   }
 
   async getSubCategoriesAll() {
-    return await this.prisma.equipmentSubCategory.findMany();
+    const cacheKey = `category:sub:all`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
+
+    const result = await this.prisma.equipmentSubCategory.findMany();
+
+    await this.redis.set(cacheKey, result, 300);
+
+    return result;
   }
 
   async getCategoryById(id: string) {
+    const cacheKey = `category:main:${id}`;
+
+    const cacheData = await this.redis.get<EquipmentCategory>(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
+
     const cate = await this.prisma.equipmentCategory.findUnique({
       where: { id },
     });
@@ -175,6 +210,7 @@ export class CategoryService {
       throw new NotFoundException('Category not found');
     }
 
+    await this.redis.set(cacheKey, cate, 300);
     return cate;
   }
 
@@ -186,6 +222,13 @@ export class CategoryService {
     mainCategoryId: string,
     params: { page: number; limit: number },
   ) {
+    const cacheKey = `category:sub:list:${mainCategoryId}:${JSON.stringify(params)}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
     const skip = (params.page - 1) * params.limit;
 
     const [data, totalCount] = await Promise.all([
@@ -193,7 +236,7 @@ export class CategoryService {
       this.countSubCategories({ mainCategoryId }),
     ]);
 
-    return {
+    const result = {
       data,
       meta: {
         totalCount,
@@ -201,11 +244,22 @@ export class CategoryService {
         totalPages: Math.ceil(totalCount / params.limit),
       },
     };
+
+    await this.redis.set(cacheKey, result, 300);
+
+    return result;
   }
   async getPaginatedCategories(
     status: ActiveStatus,
     params: { page: number; limit: number },
   ) {
+    const cacheKey = `category:main:list:${status || 'all'}:${JSON.stringify(params)}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+    if (cacheData) {
+      console.log('cacheData');
+      return cacheData;
+    }
     const skip = (params.page - 1) * params.limit;
 
     const where = status ? { status } : undefined;
@@ -215,7 +269,7 @@ export class CategoryService {
       this.countCategories({ where }),
     ]);
 
-    return {
+    const result = {
       data: data,
       meta: {
         page: params.page,
@@ -223,6 +277,10 @@ export class CategoryService {
         totalPages: Math.ceil(total / params.limit),
       },
     };
+
+    await this.redis.set(cacheKey, result, 300);
+
+    return result;
   }
 
   async countCategories(params: {
@@ -252,8 +310,9 @@ export class CategoryService {
     }
 
     await this.prisma.equipmentCategory.delete({ where: { id } });
+    await this.redis.delPattern('category:*');
 
-    return { sucess: true };
+    return { success: true };
   }
 
   async deleteSubCategory(id: string) {
@@ -263,9 +322,13 @@ export class CategoryService {
       throw new NotFoundException('ไม่พบหมวดหมู่นี้');
     }
 
-    return await this.prisma.equipmentSubCategory.delete({
+    await this.prisma.equipmentSubCategory.delete({
       where: { id },
     });
+
+    await this.redis.delPattern('category:*');
+    await this.redis.delPattern('equipment:*');
+    return { success: true };
   }
 
   async updateMainCateStatus(
@@ -281,10 +344,14 @@ export class CategoryService {
     if (cate.status === data.status) {
       throw new BadRequestException('กรุณาเลือกหมวดหมู่อื่น');
     }
-    return await this.prisma.equipmentCategory.update({
+    const updated = await this.prisma.equipmentCategory.update({
       where: { id },
       data,
     });
+
+    await this.redis.delPattern('category:*');
+
+    return updated;
   }
 
   generateCategoryCode() {

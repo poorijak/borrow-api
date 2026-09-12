@@ -38,7 +38,7 @@ export class EquipmentController {
 
   @Patch(':id')
   @Roles(Role.ADMIN)
-  udpateEquipment(
+  updateEquipment(
     @Param('id') id: string,
     @Body(new ZodValidationPipe(equipmentSchema)) body: EquipmentValue,
   ) {
@@ -62,6 +62,12 @@ export class EquipmentController {
     return this.equipmentService.getPaginatedEquipment(query);
   }
 
+  @Get('/equipmentTag/:equipmentId')
+  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  async findEquipementTag(@Param('equipmentId') id: string) {
+    return this.equipmentService.getEquipmentTag(id);
+  }
+
   @Get(':categoryId')
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
   async findByCategoryId(@Param('categoryId') id: string) {
@@ -70,19 +76,13 @@ export class EquipmentController {
     });
   }
 
-  @Get('/equipmentTag/:equipmentId')
-  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
-  async findEquipementTag(@Param('equipmentId') id: string) {
-    return this.equipmentService.getEquipmentTag(id);
-  }
-
   @Patch(':id/status')
   @Roles(Role.ADMIN)
   async updateStatus(
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateStatusSchema)) data: UpdateStatusSchema,
   ) {
-    return this.equipmentService.updateEquipmnetStatus(id, data);
+    return this.equipmentService.updateEquipmentStatus(id, data);
   }
 
   @Delete(':id')

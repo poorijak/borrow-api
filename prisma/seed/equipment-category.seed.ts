@@ -18,7 +18,7 @@ export async function seedEquipmentCategory(prisma: PrismaClient) {
       },
     }),
   );
-  console.log(" start - seedEquipmentCategory");
+  console.log(' start - seedEquipmentCategory');
   await Promise.all(findSubCategoriesByMainId);
-  console.log("end - seedEquipmentCategory");
+  console.log('end - seedEquipmentCategory');
 }

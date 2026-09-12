@@ -1,6 +1,6 @@
 import { ActiveStatus } from './status';
 
-export interface Equipment extends EquipmentItem {
+export interface Equipment extends EquipmentItemWithStock {
   updatedAt: string;
   subCategory: {
     id: string;
@@ -28,4 +28,10 @@ export type EquipmentItem = {
   description: string | null;
   status: ActiveStatus;
   subCategoryId?: string;
+};
+
+export type EquipmentItemWithStock = EquipmentItem & {
+  totalStock: number;
+  borrowedQty: number;
+  availableQty: number;
 };

@@ -29,7 +29,7 @@ export interface SubCategories {
   id: string;
   title: string;
   updatedAt: string;
-  equipmentCout: number;
+  equipmentCount: number;
 }
 
 export interface SubCategoriesResponse {
