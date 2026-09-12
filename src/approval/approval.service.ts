@@ -190,17 +190,6 @@ export class ApprovalService {
         const updateData: Prisma.EquipmentDetailUpdateInput = { status };
 
         if ((status as string) === 'rejected') {
-          for (const item of request.equipmentRequestItems) {
-            await tx.equipment.update({
-              where: {
-                id: item.equipmentId,
-              },
-              data: {
-                reservedQty: { decrement: item.quantity },
-              },
-            });
-          }
-
           updateData.rejectedAt = new Date();
           updateData.rejectedById = currentUser.userId;
           updateData.remark = request.remark;

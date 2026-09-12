@@ -1,9 +1,9 @@
-import { Course } from "./course";
-import { User } from "./user";
-import { EquipmentStatus, LabStatus, RequestStatus } from "./checkout";
-import { Equipment } from "./equipment";
-import { Laboratory } from "./laboratory";
-import { LaboratorySortType } from "./params";
+import { Course } from './course';
+import { User } from './user';
+import { EquipmentStatus, LabStatus, RequestStatus } from './checkout';
+import { Equipment } from './equipment';
+import { Laboratory } from './laboratory';
+import { LaboratorySortType } from './params';
 
 export interface BorrowRequestTableItem {
   id: string;
@@ -31,7 +31,7 @@ export interface BorrowRequestResponse {
   };
 }
 
-export type RequestQueryType = "equipment" | "lab";
+export type RequestQueryType = 'equipment' | 'lab';
 
 export interface EquipmentRequestItemDetail {
   id: string;

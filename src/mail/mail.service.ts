@@ -35,9 +35,6 @@ export class MailService {
                     title: true,
                     mainImage: true,
                     description: true,
-                    totalStock: true,
-                    borrowedQty: true,
-                    reservedQty: true,
                     status: true,
                     subCategoryId: true,
                   },
@@ -123,7 +120,7 @@ export class MailService {
         });
         const approvalLink = `${process.env.FRONTEND_URL}/approve/${token}`;
 
-        const emailHtml = (await generateBorrowEmailHtml({
+        const emailHtml = await generateBorrowEmailHtml({
           approvalLink,
           fullName: request.fullName,
           studentId: request.studentId,
@@ -136,7 +133,7 @@ export class MailService {
           labCount: data.hasLab
             ? (labBookingDetails?.labBookings.length ?? 0)
             : 0,
-        })) as unknown as string;
+        });
 
         const response = await this.resend.emails.send({
           from: this.from,

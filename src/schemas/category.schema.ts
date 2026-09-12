@@ -1,11 +1,11 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const MIN_TITLE_LENGTH = 3;
 
 // Schema พื้นฐาน
 const baseSchema = z.object({
   title: z.string().min(MIN_TITLE_LENGTH, {
-    message: "ชื่อต้องมีความยาวอย่างน้อย 3 ตัวอักษร",
+    message: 'ชื่อต้องมีความยาวอย่างน้อย 3 ตัวอักษร',
   }),
 });
 
@@ -24,24 +24,24 @@ export const categoryFormSchema = baseSchema
   .superRefine((data, ctx) => {
     const imageFile = data.imageFile instanceof File;
     const imageKey =
-      typeof data.imageKey === "string" && data.imageKey.trim().length > 0;
+      typeof data.imageKey === 'string' && data.imageKey.trim().length > 0;
 
     if (!imageFile && !imageKey) {
       (ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["imageFile"],
-        message: "กรุณาเลือกรูปภาพหรือใช้รูปเดิม",
+        path: ['imageFile'],
+        message: 'กรุณาเลือกรูปภาพหรือใช้รูปเดิม',
       }),
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ["imageKey"],
-          message: "กรุณาเลือกรูปภาพหรือใช้รูปเดิม",
+          path: ['imageKey'],
+          message: 'กรุณาเลือกรูปภาพหรือใช้รูปเดิม',
         }));
     }
   });
 
 export const updateStatusSchema = z.object({
-  status: z.enum(["active", "inactive"]),
+  status: z.enum(['active', 'inactive']),
 });
 
 // Value ของ RHF

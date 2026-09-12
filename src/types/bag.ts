@@ -1,6 +1,6 @@
 // 1. กำหนด Enum สำหรับช่วงเวลา
 
-import { LaboratorySortType } from "./params";
+import { LaboratorySortType } from './params';
 
 // 2. ข้อมูลอุปกรณ์ภายในรายการ
 export interface EquipmentInBag {

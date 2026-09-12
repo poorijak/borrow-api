@@ -1,8 +1,12 @@
-import { EqStatus, EquipmentStatus, LabStatus, RequestStatus } from "./checkout";
-import { EquipmentItem } from "./equipment";
-import { Laboratory } from "./laboratory";
-import { LaboratorySortType } from "./params";
-
+import {
+  EqStatus,
+  EquipmentStatus,
+  LabStatus,
+  RequestStatus,
+} from './checkout';
+import { EquipmentItem } from './equipment';
+import { Laboratory } from './laboratory';
+import { LaboratorySortType } from './params';
 
 export interface FindRequestApprovalResponse {
   request: BorrowRequestApproval;

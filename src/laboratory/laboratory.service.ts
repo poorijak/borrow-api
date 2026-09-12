@@ -20,7 +20,7 @@ export class LaboratoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
-  ) {}
+  ) { }
 
   async create(data: Prisma.LaboratoryCreateInput) {
     return await this.prisma.laboratory.create({ data });
@@ -57,7 +57,7 @@ export class LaboratoryService {
         slot,
         bookingDate,
         status: {
-          in: ['used', 'pending_teacher', 'pending_staff', 'approved'],
+          in: ['approved', 'used'],
         },
       },
       select: {

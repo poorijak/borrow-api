@@ -17,6 +17,7 @@ import { CheckoutModule } from './checkout/checkout.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ApprovalModule } from './approval/approval.module';
 import { RequestModule } from './request/request.module';
+import { RedisModule } from './redis/redis.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { RequestModule } from './request/request.module';
       isGlobal: true,
     }),
     ScheduleModule.forRoot(),
+    RedisModule,
     AuthModule,
     PrismaModule,
     JwtModule.registerAsync({

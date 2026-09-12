@@ -30,11 +30,11 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly userService: UserService,
-  ) { }
+  ) {}
 
   @Get('google')
   @UseGuards(GoogleAuthGurad)
-  async googleLogin(@Request() req: ExpressRequest, @Res() res: Response) { }
+  async googleLogin(@Request() req: ExpressRequest, @Res() res: Response) {}
 
   @Get('google/callback')
   @UseGuards(GoogleAuthGurad)
@@ -42,7 +42,7 @@ export class AuthController {
     const { accessToken, refreshToken } =
       await this.authService.loginWithGoogle(req.user);
 
-    const code = this.authService.createOneTimeCode(accessToken, refreshToken)
+    const code = this.authService.createOneTimeCode(accessToken, refreshToken);
 
     let targetOrigin =
       process.env.FRONTEND_DOMAIN ||
@@ -63,7 +63,6 @@ export class AuthController {
         }
       } catch (e) {}
     }
-
 
     const targetUrl = `${targetOrigin}/api/auth/callback?code=${code}&return_to=${savedCallbackUrl}`;
 

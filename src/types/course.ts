@@ -1,4 +1,4 @@
-import { ActiveStatus } from "./status";
+import { ActiveStatus } from './status';
 
 export interface Course {
   id: string;

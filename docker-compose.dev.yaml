@@ -1,4 +1,4 @@
-onetworks:
+networks:
   borrow-api-network:
     driver: bridge
 
@@ -22,6 +22,22 @@ services:
       retries: 20
     networks:
       - borrow-api-network
+  
+  redis:
+    image: redis:7-alpine
+    container_name: borrow-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - borrow-api-network
 
   api:
     build:
@@ -37,17 +53,17 @@ services:
       - ./src:/app/src
       - ./prisma:/app/prisma
       - /app/node_modules
-      - /app/dist
     depends_on:
       pgdb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgdb:5432/${POSTGRES_DB}?schema=public"
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
-      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_APPROVAL_SECRET: ${JWT_APPROVAL_SECRET}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       CHOKIDAR_USEPOLLING: "true"
       NODE_ENV: development
     command: >
@@ -62,3 +78,4 @@ services:
 
 volumes:
   pg_data:
+  redis_data:

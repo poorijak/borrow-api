@@ -1,34 +1,34 @@
-import { Equipment, EquipmentItem } from "./equipment";
-import { Laboratory } from "./laboratory";
-import { LaboratorySortType } from "./params";
+import { Equipment, EquipmentItem } from './equipment';
+import { Laboratory } from './laboratory';
+import { LaboratorySortType } from './params';
 
 // จัดกลุ่ม Enum ให้ตรงกับ Schema จริง (แก้จาก userd เป็น used)
 export const LabStatus = {
-  PENDING_TEACHER: "pending_teacher",
-  PENDING_STAFF: "pending_staff",
-  APPROVED: "approved",
-  REJECTED: "rejected",
-  USED: "used", //
-  NO_SHOW: "no_show",
-  EXPIRED: "expired",
+  PENDING_TEACHER: 'pending_teacher',
+  PENDING_STAFF: 'pending_staff',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  USED: 'used', //
+  NO_SHOW: 'no_show',
+  EXPIRED: 'expired',
 } as const;
 
 export const ReqStatus = {
-  PENDING: "pending",
-  PROCESSING: "processing",
-  APPROVED: "approved",
-  REJECTED: "rejected",
-  PARTIALLY_APPROVED: "partially_approved",
-  COMPLETED: "completed",
-  CANCELED: "canceled",
+  PENDING: 'pending',
+  PROCESSING: 'processing',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  PARTIALLY_APPROVED: 'partially_approved',
+  COMPLETED: 'completed',
+  CANCELED: 'canceled',
 } as const;
 
 export const EqStatus = {
-  PENDING: "pending",
-  APPROVED: "approved",
-  REJECTED: "rejected",
-  PICKED_UP: "picked_up",
-  RETURNED: "returned",
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  PICKED_UP: 'picked_up',
+  RETURNED: 'returned',
 } as const;
 
 export type RequestStatus = (typeof ReqStatus)[keyof typeof ReqStatus];

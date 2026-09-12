@@ -21,7 +21,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly userService: UserService,
     private readonly accountService: AccountService,
-  ) { }
+  ) {}
 
   createOneTimeCode(accessToken: string, refreshToken: string): string {
     const code = randomUUID();

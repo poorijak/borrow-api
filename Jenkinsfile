@@ -71,6 +71,10 @@ pipeline {
         }
 
         stage('Build & Push Docker Image') {
+            options {
+                retry(3)
+            }
+
             when { expression { params.ACTION == 'Build & Deploy' } }
             steps {
                 script {

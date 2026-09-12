@@ -41,7 +41,7 @@ export class UserController {
   findInStrutors() {
     return this.userService.findInstrutorMany();
   }
-  
+
   @Patch(':id')
   @Roles(Role.ADMIN)
   updateUserRole(

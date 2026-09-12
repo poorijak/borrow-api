@@ -9,6 +9,7 @@ import { UserService } from 'src/user/user.service';
 import { Prisma, TimeSlot } from '@prisma/client';
 import { formatDateToYYYYMMDD } from 'src/common/libs/formater/format.date';
 import { LaboratoryService } from 'src/laboratory/laboratory.service';
+import { EquipmentService } from 'src/equipment/equipment.service';
 
 type BagItemType = 'equipment' | 'lab';
 
@@ -18,6 +19,7 @@ export class MyBagService {
     private readonly prisma: PrismaService,
     private readonly userService: UserService,
     private readonly labService: LaboratoryService,
+    private readonly equipmentService: EquipmentService,
   ) {}
 
   async getMyBag(userId: string) {
@@ -138,7 +140,6 @@ export class MyBagService {
                 id: true,
                 mainImage: true,
                 title: true,
-                totalStock: true,
                 subCategoryId: true,
               },
             },
@@ -180,18 +181,31 @@ export class MyBagService {
       }),
     );
 
+    const formattedEquipmentItems = await Promise.all(
+      updateBag.equipmentItems.map(async (item) => {
+        const totalStock = await this.equipmentService.getTotalStock(
+          item.equipmentId,
+        );
+        return {
+          ...item,
+          equipment: {
+            ...item.equipment,
+            totalStock,
+          },
+        };
+      }),
+    );
+
     return {
       ...updateBag,
       equipmentCount: equimpentItemSum,
+      equipmentItems: formattedEquipmentItems,
       labItems: formattedLabItems,
     };
   }
 
   async upsertEquipmentItem(bagId: string, equipmentId: string) {
-    const totalEquipment = await this.prisma.equipment.findUnique({
-      where: { id: equipmentId },
-      select: { totalStock: true },
-    });
+    const totalStock = await this.equipmentService.getTotalStock(equipmentId);
 
     const currentItem = await this.prisma.bagEquipmentItem.findFirst({
       where: {
@@ -206,9 +220,9 @@ export class MyBagService {
 
     console.log(currentCount);
 
-    if (currentCount + 1 > (totalEquipment?.totalStock || 0)) {
+    if (currentCount + 1 > totalStock) {
       throw new BadRequestException(
-        `อุปกรณ์ในสต็อกไม่เพียงพอ (คงเหลือ ${totalEquipment?.totalStock})`,
+        `อุปกรณ์ในสต็อกไม่เพียงพอ (คงเหลือ ${totalStock})`,
       );
     }
 
@@ -269,10 +283,13 @@ export class MyBagService {
 
     if (action === 'inc') {
       const currentCount = existingItem.itemCount || 0;
+      const totalStock = await this.equipmentService.getTotalStock(
+        existingItem.equipmentId,
+      );
 
-      if (currentCount + 1 > (existingItem.equipment.totalStock || 0)) {
+      if (currentCount + 1 > totalStock) {
         throw new BadRequestException(
-          `อุปกรณ์ในสต็อกไม่เพียงพอ (คงเหลือ ${existingItem.equipment?.totalStock})`,
+          `อุปกรณ์ในสต็อกไม่เพียงพอ (คงเหลือ ${totalStock})`,
         );
       }
     }

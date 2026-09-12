@@ -16,7 +16,7 @@ if (!connectionString) {
   process.exit(1);
 }
 
-console.log('✅ Connecting to:', connectionString); 
+console.log('✅ Connecting to:', connectionString);
 
 const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);

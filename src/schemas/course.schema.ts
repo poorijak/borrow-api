@@ -1,4 +1,4 @@
-import z, { string } from "zod";
+import z, { string } from 'zod';
 
 export const baseSchema = z.object({
   label: z.string(),
@@ -6,7 +6,7 @@ export const baseSchema = z.object({
 });
 export const courseFormSchema = baseSchema.extend({
   code: z.string().regex(/^CMM[0-9]+$/, {
-    message: "รูปแบบรหัสไม่ถูกต้อง ต้องขึ้นต้นด้วย CMM และตามด้วยหมายเลขวิชา",
+    message: 'รูปแบบรหัสไม่ถูกต้อง ต้องขึ้นต้นด้วย CMM และตามด้วยหมายเลขวิชา',
   }),
 });
 

@@ -7,5 +7,6 @@ import { R2Module } from 'src/common/cloudflare/r2.module';
   imports: [R2Module],
   controllers: [EquipmentController],
   providers: [EquipmentService],
+  exports: [EquipmentService],
 })
 export class EquipmentModule {}

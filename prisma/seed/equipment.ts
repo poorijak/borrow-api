@@ -14,14 +14,13 @@ export const seedEquipment = async (prisma: PrismaClient) => {
       return;
     }
 
-    return prisma.equipment.upsert({
+    const createdEquipment = await prisma.equipment.upsert({
       where: {
         title: equipment.title,
       },
       update: {
         mainImage: equipment.mainImage,
         description: equipment.description,
-        totalStock: equipment.totalStock,
         status: equipment.status,
         subCategoryId: subCategory.id,
       },
@@ -29,14 +28,28 @@ export const seedEquipment = async (prisma: PrismaClient) => {
         title: equipment.title,
         mainImage: equipment.mainImage,
         description: equipment.description,
-        totalStock: equipment.totalStock,
-        borrowedQty: 0,
-        reservedQty: 0,
-        totalBorrowed: 0,
         status: equipment.status || ActiveStatus.active,
         subCategoryId: subCategory.id,
       },
     });
+
+    if (equipment.totalStock && equipment.totalStock > 0) {
+      const tagName = equipment.tagName || equipment.title;
+      const tagData = Array.from({ length: equipment.totalStock }).map(
+        (_, index) => ({
+          equipmentId: createdEquipment.id,
+          tagCode: `${tagName.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
+          status: 'available' as const,
+        }),
+      );
+
+      await prisma.equipmentTag.createMany({
+        data: tagData,
+        skipDuplicates: true,
+      });
+    }
+
+    return createdEquipment;
   });
 
   await Promise.all(seeds);

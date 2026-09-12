@@ -4,37 +4,68 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Equipment } from '@/types';
+import { Equipment, EquipmentResponse } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { GetEquipmentsQueryDto } from './dto/EquipmentDto';
+import { EquipmentValue } from '@/schemas';
+import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
 export class EquipmentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
+    private readonly redis: RedisService,
   ) {}
 
-  async create(data: Prisma.EquipmentCreateInput) {
-    return await this.prisma.equipment.create({
-      data,
-      include: {
-        category: {
-          include: {
-            mainCategory: true,
+  async create(data: EquipmentValue) {
+    const { title, description, totalStock, imageKey, subCategoryId, tagName } =
+      data;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const newEquipment = await tx.equipment.create({
+        data: {
+          title,
+          description,
+          mainImage: imageKey,
+          status: data.status || 'active',
+          category: {
+            connect: { id: subCategoryId },
           },
         },
-      },
+      });
+
+      if (totalStock && totalStock > 0) {
+        const tagData = Array.from({ length: totalStock }).map((_, index) => ({
+          equipmentId: newEquipment.id,
+          tagCode: `${tagName.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
+          status: 'available' as const,
+        }));
+
+        await tx.equipmentTag.createMany({
+          data: tagData,
+        });
+      }
+
+      return newEquipment;
     });
+
+    await this.redis.delPattern('equipment:*');
+
+    return created;
   }
 
   async updateData(id: string, data: Prisma.EquipmentUpdateInput) {
-    return this.prisma.equipment.update({
+    const updated = this.prisma.equipment.update({
       where: { id },
       data,
     });
+
+    await this.redis.delPattern('equipment:*');
+
+    return updated;
   }
 
   async getEquipments(params: {
@@ -63,42 +94,42 @@ export class EquipmentService {
       },
     });
 
-    return equipments.map(
-      ({
-        id,
-        mainImage,
-        title,
-        description,
-        totalStock,
-        borrowedQty,
-        reservedQty,
-        status,
-        updatedAt,
-        category,
-      }) => {
-        const mainCategoryTitle = category.mainCategory.title;
-        const mainCategoryId = category.mainCategory.id;
-
-        return {
+    return await Promise.all(
+      equipments.map(
+        async ({
           id,
           mainImage,
           title,
           description,
-          totalStock,
-          borrowedQty,
-          reservedQty,
           status,
-          updatedAt: formatDateToDDMMYY(updatedAt),
-          subCategory: {
-            id: category.id,
-            title: category.title,
-          },
-          mainCategory: {
-            id: mainCategoryId,
-            title: mainCategoryTitle,
-          },
-        };
-      },
+          updatedAt,
+          category,
+        }) => {
+          const mainCategoryTitle = category.mainCategory.title;
+          const mainCategoryId = category.mainCategory.id;
+          const totalStock = await this.getTotalStock(id);
+          const borrowedQty = await this.getBorrowedEquipment(id);
+
+          return {
+            id,
+            mainImage,
+            title,
+            description,
+            totalStock,
+            borrowedQty,
+            status,
+            updatedAt: formatDateToDDMMYY(updatedAt),
+            subCategory: {
+              id: category.id,
+              title: category.title,
+            },
+            mainCategory: {
+              id: mainCategoryId,
+              title: mainCategoryTitle,
+            },
+          };
+        },
+      ),
     );
   }
 
@@ -109,6 +140,13 @@ export class EquipmentService {
   async getEquipmentByCategoryId(
     where: Prisma.EquipmentCategoryWhereUniqueInput,
   ) {
+    const cacheKey = `equipment:category:${where.id ?? JSON.stringify(where)}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+    if (cacheData) {
+      return cacheData;
+    }
+
     const data = await this.prisma.equipmentCategory.findUnique({
       where,
       select: {
@@ -126,9 +164,6 @@ export class EquipmentService {
                 title: true,
                 mainImage: true,
                 description: true,
-                totalStock: true,
-                borrowedQty: true,
-                reservedQty: true,
                 status: true,
                 subCategoryId: true,
               },
@@ -140,25 +175,49 @@ export class EquipmentService {
 
     if (!data) return { category: null };
 
-    return {
+    const subCategory = await Promise.all(
+      data.equipmentSubCategories.map(async (s) => {
+        const equipments = await Promise.all(
+          s.equipment.map(async (eq) => ({
+            ...eq,
+            totalStock: await this.getTotalStock(eq.id),
+            borrowedQty: await this.getBorrowedEquipment(eq.id),
+          })),
+        );
+        return {
+          ...s,
+          equipments,
+        };
+      }),
+    );
+
+    const result = {
       category: {
         ...data,
-        subCategory: data.equipmentSubCategories.map((s) => ({
-          ...s,
-          equipments: s.equipment,
-        })),
+        subCategory,
       },
     };
+
+    await this.redis.set(cacheKey, result, 300);
+
+    return result;
   }
 
   async getPaginatedEquipment(query: GetEquipmentsQueryDto) {
+    const cacheKey = `equipment:list:${JSON.stringify(query)}`;
+
+    const cacheData = await this.redis.get<EquipmentResponse>(cacheKey);
+    if (cacheData) {
+      return cacheData;
+    }
+
     const {
       status,
       categoryId,
       subCategoryId,
       page,
       limit = 10,
-      totalStock = 'desc', // กำหนด Default ตรงนี้ได้เลย
+      totalStock = 'desc',
       search,
     } = query;
 
@@ -181,7 +240,9 @@ export class EquipmentService {
     }
 
     if (totalStock) {
-      orderBy.totalStock = totalStock;
+      orderBy.equipmentTags = {
+        _count: totalStock,
+      };
     }
 
     const skip = (page - 1) * limit;
@@ -191,7 +252,7 @@ export class EquipmentService {
       this.equipmentCount(),
     ]);
 
-    return {
+    const result = {
       data: equipments,
       meta: {
         totalCount,
@@ -199,6 +260,30 @@ export class EquipmentService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+
+    await this.redis.set(cacheKey, result, 120);
+
+    return result;
+  }
+
+  async getEquipmentTag(equipmentId: string) {
+    const cacheKey = `equipment:tag:${equipmentId}`;
+
+    const cacheData = await this.redis.get(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
+
+    const equipmentTag = await this.prisma.equipmentTag.findMany({
+      where: {
+        equipmentId,
+      },
+    });
+
+    await this.redis.set(cacheKey, equipmentTag, 60);
+
+    return equipmentTag;
   }
 
   async equipmentCount() {
@@ -217,7 +302,12 @@ export class EquipmentService {
         'คุณทำการอัพเดต สถานะเดิม กรุณาเลือกอุปกรณ์อื่น',
       );
     }
-    return await this.prisma.equipment.update({ where: { id }, data });
+
+    const update = await this.prisma.equipment.update({ where: { id }, data });
+
+    await this.redis.delPattern('equipment:*');
+
+    return update;
   }
 
   async deleteEquipment(id: string) {
@@ -231,6 +321,27 @@ export class EquipmentService {
       await this.r2.deleteImage(existingEquipment.mainImage);
     }
 
-    return await this.prisma.equipment.delete({ where: { id } });
+    const updated = await this.prisma.equipment.delete({ where: { id } });
+
+    await this.redis.delPattern('equipment:*');
+
+    return updated;
+  }
+
+  async getTotalStock(equipmentId: string): Promise<number> {
+    return this.prisma.equipmentTag.count({
+      where: {
+        equipmentId,
+      },
+    });
+  }
+
+  async getBorrowedEquipment(equipmentId: string): Promise<number> {
+    return this.prisma.equipmentTag.count({
+      where: {
+        equipmentId,
+        status: 'borrowed',
+      },
+    });
   }
 }

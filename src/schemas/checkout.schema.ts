@@ -1,15 +1,15 @@
-import * as z from "zod";
+import * as z from 'zod';
 
 const baseSchema = z.object({
-  fullName: z.string().min(1, "กรุณากรอกชื่อ-นามสกุล"),
-  studentId: z.string().min(1, "กรุณากรอกรหัสนักศึกษา"),
-  phone: z.string().min(10, "เบอร์โทรศัพท์ต้องมี 10 หลัก"),
-  email: z.string().email("รูปแบบ Email ไม่ถูกต้อง"),
-  educationLevel: z.string().min(1, "กรุณาเลือกระดับการศึกษา"),
+  fullName: z.string().min(1, 'กรุณากรอกชื่อ-นามสกุล'),
+  studentId: z.string().min(1, 'กรุณากรอกรหัสนักศึกษา'),
+  phone: z.string().min(10, 'เบอร์โทรศัพท์ต้องมี 10 หลัก'),
+  email: z.string().email('รูปแบบ Email ไม่ถูกต้อง'),
+  educationLevel: z.string().min(1, 'กรุณาเลือกระดับการศึกษา'),
 });
 
 const step1UserSchema = baseSchema.extend({
-  idCardImageFile: z.instanceof(File, { message: "กรุณาแนบรูปบัตรนักศึกษา" }),
+  idCardImageFile: z.instanceof(File, { message: 'กรุณาแนบรูปบัตรนักศึกษา' }),
 });
 
 const step1UserSchemaRequest = baseSchema.extend({
@@ -17,24 +17,24 @@ const step1UserSchemaRequest = baseSchema.extend({
 });
 
 const step2EquipmentSchema = z.object({
-  subjectId: z.string().min(1, "กรุณาเลือกวิชา"),
-  teacherId: z.string().min(1, "กรุณาเลือกอาจารย์"),
-  purpose: z.string().min(5, "กรุณาระบุวัตถุประสงค์"),
+  subjectId: z.string().min(1, 'กรุณาเลือกวิชา'),
+  teacherId: z.string().min(1, 'กรุณาเลือกอาจารย์'),
+  purpose: z.string().min(5, 'กรุณาระบุวัตถุประสงค์'),
   additionalItems: z.string().optional(),
   borrowRange: z.object(
     {
       from: z.coerce.date(),
       to: z.coerce.date(),
     },
-    { required_error: "กรุณาเลือกวันที่ยืม-คืน" },
+    { required_error: 'กรุณาเลือกวันที่ยืม-คืน' },
   ),
 });
 
 const step3LabSchema = z.object({
-  subjectId: z.string().min(1, "กรุณาเลือกวิชา"),
-  teacherId: z.string().min(1, "กรุณาเลือกอาจารย์"),
-  usageDetails: z.string().min(5, "กรุณาระบุรายละเอียดการใช้ห้อง"),
-  memberNames: z.string().min(1, "กรุณาระบุรายชื่อนักศึกษาที่เข้าใช้ห้อง"),
+  subjectId: z.string().min(1, 'กรุณาเลือกวิชา'),
+  teacherId: z.string().min(1, 'กรุณาเลือกอาจารย์'),
+  usageDetails: z.string().min(5, 'กรุณาระบุรายละเอียดการใช้ห้อง'),
+  memberNames: z.string().min(1, 'กรุณาระบุรายชื่อนักศึกษาที่เข้าใช้ห้อง'),
 });
 
 export const borrowFormSchema = z.object({

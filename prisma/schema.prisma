@@ -51,6 +51,14 @@ enum EquipmentStatus {
   returned
 }
 
+enum EquipmentTagStatus {
+  available
+  borrowed
+  maintenance
+  lost
+  retired
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -64,6 +72,8 @@ model User {
   role     UserRole    @default(student)
   accounts Account[]
   bags     BorrowBag[]
+
+  @@index([role])
 }
 
 model Account {
@@ -109,6 +119,8 @@ model EquipmentSubCategory {
   mainCategory   EquipmentCategory @relation(fields: [mainCategoryId], references: [id])
   status         ActiveStatus
   equipment      Equipment[]
+
+  @@index([mainCategoryId])
 }
 
 model Equipment {
@@ -116,10 +128,6 @@ model Equipment {
   mainImage             String
   title                 String                 @unique
   description           String?
-  totalStock            Int
-  borrowedQty           Int
-  reservedQty           Int
-  totalBorrowed         Int
   status                ActiveStatus
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -127,6 +135,25 @@ model Equipment {
   category              EquipmentSubCategory   @relation(fields: [subCategoryId], references: [id])
   bagEquipmentItems     BagEquipmentItem[]
   equipmentRequestItems EquipmentRequestItem[]
+  equipmentTags         EquipmentTag[]
+
+  @@index([subCategoryId, status])
+}
+
+model EquipmentTag {
+  id      String @id @default(uuid())
+  tagCode String @unique
+
+  status EquipmentTagStatus @default(available)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@index([equipmentId])
+  @@index([status])
 }
 
 model Course {
@@ -173,7 +200,10 @@ model LabBooking {
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id])
 
-  @@unique([laboratoryId, slot, bookingDate])
+  @@index([laboratoryId, slot, bookingDate])
+  @@index([detailId])
+  @@index([status, expiresAt])
+  @@index([bookingDate, slot, status])
 }
 
 model BorrowBag {
@@ -182,7 +212,7 @@ model BorrowBag {
   totalQty       Int                @default(0)
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
-  userId         String
+  userId         String             @unique
   owner          User               @relation(fields: [userId], references: [id])
   equipmentItems BagEquipmentItem[]
   labItems       BagLabItem[]
@@ -203,6 +233,7 @@ model BagEquipmentItem {
   updatedAt  DateTime @updatedAt
 
   @@unique([bagId, equipmentId])
+  @@index([equipmentId])
 }
 
 model BagLabItem {
@@ -221,6 +252,7 @@ model BagLabItem {
   updatedAt  DateTime @updatedAt
 
   @@unique([labId, bagId, date, slot])
+  @@index([bagId])
 }
 
 model BorrowRequest {
@@ -238,6 +270,9 @@ model BorrowRequest {
   updatedAt         DateTime          @updatedAt
   equipmentDetail   EquipmentDetail?
   labBookingDetails LabBookingDetail?
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
 }
 
 model EquipmentDetail {
@@ -266,6 +301,11 @@ model EquipmentDetail {
   remark String? @db.Text
 
   equipmentRequestItems EquipmentRequestItem[]
+
+  @@index([subjectId])
+  @@index([teacherId])
+  @@index([status])
+  @@index([returnDate, status])
 }
 
 model LabBookingDetail {
@@ -282,6 +322,10 @@ model LabBookingDetail {
   remark       String? @db.Text
 
   labBookings LabBooking[]
+
+  @@index([subjectId])
+  @@index([status])
+  @@index([teacherId])
 }
 
 model EquipmentRequestItem {
@@ -291,4 +335,8 @@ model EquipmentRequestItem {
   equipmentId String
   equipment   Equipment       @relation(fields: [equipmentId], references: [id])
   quantity    Int             @default(1)
+
+  @@unique([detailId, equipmentId])
+  @@index([detailId])
+  @@index([equipmentId])
 }

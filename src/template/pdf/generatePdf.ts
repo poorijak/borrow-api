@@ -1,7 +1,7 @@
-import { renderToBuffer } from "@react-pdf/renderer";
-import { borrowRequest } from "@/types";
-import React from "react";
-import { EquipmentRequestPdf, LabPdf } from "./RequestPdf";
+import { renderToBuffer } from '@react-pdf/renderer';
+import { borrowRequest } from '@/types';
+import React from 'react';
+import { EquipmentRequestPdf, LabPdf } from './RequestPdf';
 
 export const generateEquipmentPdfBuffer = async (
   data: borrowRequest,

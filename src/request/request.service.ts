@@ -99,7 +99,7 @@ export class RequestService {
   }
 
   async getMyPaginatedRequests(userId: string, query: GetRequestsQueryDto) {
-    return this.getPaginatedRequests({ ...query, userId } as any);
+    return this.getPaginatedRequests({ ...query, userId });
   }
 
   async getPaginatedRequests(query: GetRequestsQueryDto & { userId?: string }) {

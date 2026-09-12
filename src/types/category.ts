@@ -1,10 +1,10 @@
-import { EquipmentItem } from "./equipment";
-import { ActiveStatus } from "./status";
+import { EquipmentItem } from './equipment';
+import { ActiveStatus } from './status';
 
 export type CreateCategoryFormInput = {
   file: File;
   title: string;
-  type: "main" | "sub";
+  type: 'main' | 'sub';
 };
 
 export type Categories = {

@@ -56,7 +56,7 @@ export class GetStaffQueryDto extends PickType(baseQuery, [
 ] as const) {
   @IsOptional()
   @Transform(({ value }: { value: string | string[] | undefined }) => {
-    let roles = Array.isArray(value)
+    const roles = Array.isArray(value)
       ? value
       : typeof value === 'string'
         ? value.split(',')

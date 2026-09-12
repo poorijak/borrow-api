@@ -33,21 +33,7 @@ export class EquipmentController {
   @Post()
   @Roles(Role.ADMIN)
   create(@Body(new ZodValidationPipe(equipmentSchema)) body: EquipmentValue) {
-    return this.equipmentService.create({
-      title: body.title,
-      description: body.description,
-      mainImage: body.imageKey,
-      totalStock: body.totalStock,
-      borrowedQty: 0,
-      reservedQty: 0,
-      totalBorrowed: 0,
-      status: 'active',
-      category: {
-        connect: {
-          id: body.subCategoryId,
-        },
-      },
-    });
+    return this.equipmentService.create(body);
   }
 
   @Patch(':id')
@@ -59,7 +45,6 @@ export class EquipmentController {
     return this.equipmentService.updateData(id, {
       title: body.title,
       description: body.description,
-      totalStock: body.totalStock,
       mainImage: body.imageKey,
       status: body.status,
       category: {
@@ -83,6 +68,12 @@ export class EquipmentController {
     return this.equipmentService.getEquipmentByCategoryId({
       id,
     });
+  }
+
+  @Get('/equipmentTag/:equipmentId')
+  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  async findEquipementTag(@Param('equipmentId') id: string) {
+    return this.equipmentService.getEquipmentTag(id);
   }
 
   @Patch(':id/status')
