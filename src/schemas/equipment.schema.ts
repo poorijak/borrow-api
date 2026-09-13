@@ -14,7 +14,10 @@ const baseSchema = z.object({
     }),
   subCategoryId: z.string().min(1, { message: 'กรุณาเลือกหมวดหมู่ย่อย' }),
   totalStock: z.coerce.number({ message: 'สต๊อกทั้งหมดต้องเป็นตัวเลข' }),
-  tagName: z.string().min(1, { message: 'กรุณากรอกเลขกำกับอุปกรณ์' }),
+  tagName: z
+    .string({ message: 'กรุณากรอกเลขกำกับอุปกรณ์' })
+    .min(1, { message: 'กรุณากรอกเลขกำกับอุปกรณ์' })
+    .optional(),
 });
 
 export const equipmentSchema = baseSchema.extend({
@@ -58,3 +61,26 @@ export type EquipmentFormValue = z.infer<typeof equipmentFormSchema>;
 
 export type EquipmentValue = z.infer<typeof equipmentSchema>;
 export type EquipmentRequest = z.infer<typeof equipmentSchema>;
+
+export const createEquipmentTagSchema = z.object({
+  equipmentId: z.string().min(1, { message: 'กรุณาระบุรหัสอุปกรณ์' }),
+  status: z
+    .enum(['available', 'borrowed', 'maintenance', 'lost', 'retired'])
+    .default('available')
+    .optional(),
+});
+
+export type CreateEquipmentTagValue = z.infer<typeof createEquipmentTagSchema>;
+export type CreateEquipmentTagRequest = CreateEquipmentTagValue;
+
+export const updateEquipmentTagStatusSchema = z.object({
+  status: z.enum(['available', 'borrowed', 'maintenance', 'lost', 'retired'], {
+    message: 'สถานะไม่ถูกต้อง',
+  }),
+});
+
+export type UpdateEquipmentTagStatusValue = z.infer<
+  typeof updateEquipmentTagStatusSchema
+>;
+export type UpdateEquipmentTagStatusRequest = UpdateEquipmentTagStatusValue;
+

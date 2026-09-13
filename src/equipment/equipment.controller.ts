@@ -16,6 +16,10 @@ import {
   type UpdateStatusSchema,
   updateStatusSchema,
   type EquipmentValue,
+  createEquipmentTagSchema,
+  type CreateEquipmentTagValue,
+  updateEquipmentTagStatusSchema,
+  type UpdateEquipmentTagStatusValue,
 } from '@/schemas';
 import { EquipmentResponse } from '@/types';
 import { GetEquipmentsQueryDto } from './dto/EquipmentDto';
@@ -74,6 +78,31 @@ export class EquipmentController {
     return this.equipmentService.getEquipmentByCategoryId({
       id,
     });
+  }
+
+  @Post('/equipmentTag')
+  @Roles(Role.ADMIN)
+  createEquipmentTag(
+    @Body(new ZodValidationPipe(createEquipmentTagSchema))
+    body: CreateEquipmentTagValue,
+  ) {
+    return this.equipmentService.createEquipmentTag(body);
+  }
+
+  @Patch('/equipmentTag/:id/status')
+  @Roles(Role.ADMIN)
+  async updateEquipmentTagStatus(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateEquipmentTagStatusSchema))
+    data: UpdateEquipmentTagStatusValue,
+  ) {
+    return this.equipmentService.updateEquipmentTagStatus(id, data);
+  }
+
+  @Delete('/equipmentTag/:id')
+  @Roles(Role.ADMIN)
+  async deleteEquipmentTag(@Param('id') id: string) {
+    return this.equipmentService.deleteEquipmentTag(id);
   }
 
   @Patch(':id/status')

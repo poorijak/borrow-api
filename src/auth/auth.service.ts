@@ -111,7 +111,7 @@ export class AuthService {
       email: userEmail,
     };
 
-    const accessToken = await this.jwt.signAsync(payload, { expiresIn: '30m' });
+    const accessToken = await this.jwt.signAsync(payload, { expiresIn: '7d' });
     const refreshToken = await this.jwt.signAsync(payload, {
       expiresIn: '30d',
     });
@@ -125,7 +125,7 @@ export class AuthService {
 
       const newAccessToken = await this.jwt.signAsync(
         { sub: payload.sub, role: payload.role, email: payload.email },
-        { expiresIn: '30m' },
+        { expiresIn: '7d' },
       );
 
       return newAccessToken;

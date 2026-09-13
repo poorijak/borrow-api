@@ -19,7 +19,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     this.client.disconnect();
   }
 
-  async get<T>(key: string): Promise<T | null> {
+  async get<T = any>(key: string): Promise<T | null> {
     const data = await this.client.get(key);
     return data ? (JSON.parse(data) as T) : null;
   }

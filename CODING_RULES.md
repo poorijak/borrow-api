@@ -261,3 +261,6 @@ Controller ทำหน้าที่รับ HTTP Request, ตรวจสอ
    - อัปโหลดรูปภาพผ่าน `R2Service.uploadProcessedImage()` เท่านั้น โดยระบบจะบีบอัดและแปลงเป็น `.webp` ให้อัตโนมัติ และคืนค่า `imageKey` กลับมาเพื่อบันทึกลง Database
 6. **การใช้งาน Transaction**
    - เมื่อมีการเปลี่ยนแปลงข้อมูลในตารางมากกว่า 1 ตารางที่ต้องสำเร็จพร้อมกัน (เช่น checkout, approval, status updates) ต้องใช้ `this.prisma.$transaction` เสมอ เพื่อป้องกันข้อมูลไม่สอดคล้องกัน (Inconsistency)
+7. **คำสั่ง cURL สำหรับทดสอบ API**
+   - เมื่อขอคำสั่ง `curl` สำหรับทดสอบ Endpoint **ไม่ต้องแนบ Auth** (`Authorization: Bearer ...` หรือ Cookie) ให้แสดงเฉพาะ Method, URL, Content-Type (ถ้ามี) และ Request Body เท่านั้น ยกเว้นผู้ใช้จะขอให้ใส่ Auth เป็นพิเศษ
+

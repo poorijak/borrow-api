@@ -4,12 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Equipment, EquipmentResponse } from '@/types';
+import { Equipment, EquipmentResponse, EquipmentTag } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { GetEquipmentsQueryDto } from './dto/EquipmentDto';
-import { EquipmentValue } from '@/schemas';
+import {
+  CreateEquipmentTagValue,
+  EquipmentValue,
+  UpdateEquipmentTagStatusValue,
+} from '@/schemas';
 import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
@@ -38,9 +42,10 @@ export class EquipmentService {
       });
 
       if (totalStock && totalStock > 0) {
+        const namePrefix = tagName || title;
         const tagData = Array.from({ length: totalStock }).map((_, index) => ({
           equipmentId: newEquipment.id,
-          tagCode: `${tagName.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
+          tagCode: `${namePrefix.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
           status: 'available' as const,
         }));
 
@@ -69,10 +74,10 @@ export class EquipmentService {
     return updated;
   }
 
-  async getEquipmentTag(equipmentId: string) {
+  async getEquipmentTag(equipmentId: string): Promise<EquipmentTag[]> {
     const cacheKey = `equipment:tag:${equipmentId}`;
 
-    const cacheData = await this.redis.get(cacheKey);
+    const cacheData = await this.redis.get<EquipmentTag[]>(cacheKey);
 
     if (cacheData) {
       console.log('cacheData');
@@ -80,19 +85,112 @@ export class EquipmentService {
       return cacheData;
     }
 
-    console.log(equipmentId);
-
     const equipmentTag = await this.prisma.equipmentTag.findMany({
       where: {
         equipmentId,
       },
+      orderBy: { createdAt: 'asc' },
     });
-
-    console.log(equipmentTag);
 
     await this.redis.set(cacheKey, equipmentTag, 60);
 
     return equipmentTag;
+  }
+
+  async createEquipmentTag(data: CreateEquipmentTagValue) {
+    const { equipmentId, status } = data;
+
+    const lastTag = await this.prisma.equipmentTag.findFirst({
+      where: {
+        equipmentId,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    let nextNumber = 1;
+    let prefix = '';
+
+    if (lastTag?.tagCode) {
+      const match = lastTag.tagCode.match(/^(.*)-(\d+)$/);
+      if (match) {
+        prefix = match[1];
+        nextNumber = parseInt(match[2], 10) + 1;
+      } else {
+        prefix = lastTag.tagCode;
+      }
+    } else {
+      const equipment = await this.prisma.equipment.findUnique({
+        where: { id: equipmentId },
+        select: { title: true },
+      });
+      prefix = equipment?.title
+        ? equipment.title.replace(/\s+/g, '').toUpperCase()
+        : 'TAG';
+    }
+
+    const newTagCode = `${prefix}-${nextNumber}`;
+
+    const created = await this.prisma.equipmentTag.create({
+      data: {
+        equipmentId,
+        status,
+        tagCode: newTagCode,
+      },
+    });
+
+    await this.redis.delPattern('equipment:*');
+
+    return created;
+  }
+
+  async updateEquipmentTagStatus(
+    id: string,
+    data: UpdateEquipmentTagStatusValue,
+  ) {
+    const existingTag = await this.prisma.equipmentTag.findUnique({
+      where: { id },
+    });
+
+    if (!existingTag) {
+      throw new NotFoundException('ไม่พบแท็กอุปกรณ์นี้');
+    }
+
+    if (existingTag.status === data.status) {
+      throw new BadRequestException('สถานะเดิม กรุณาเลือกสถานะอื่น');
+    }
+
+    const updated = await this.prisma.equipmentTag.update({
+      where: { id },
+      data: { status: data.status },
+    });
+
+    await this.redis.delPattern('equipment:*');
+
+    return updated;
+  }
+
+  async deleteEquipmentTag(id: string) {
+    const existingTag = await this.prisma.equipmentTag.findUnique({
+      where: { id },
+    });
+
+    if (!existingTag) {
+      throw new NotFoundException('ไม่พบแท็กอุปกรณ์นี้');
+    }
+
+    if (existingTag.status === 'borrowed') {
+      throw new BadRequestException(
+        'ไม่สามารถลบแท็กอุปกรณ์ที่กำลังถูกยืมอยู่ได้',
+      );
+    }
+
+    const deleted = await this.prisma.equipmentTag.delete({
+      where: { id },
+    });
+
+    await this.redis.delPattern('equipment:*');
+
+    return deleted;
   }
 
   async getEquipmentTagAvailable(equipmentId: string) {
@@ -180,7 +278,7 @@ export class EquipmentService {
   ) {
     const cacheKey = `equipment:category:${where.id ?? JSON.stringify(where)}`;
 
-    const cacheData = await this.redis.get(cacheKey);
+    const cacheData = await this.redis.get<Equipment[]>(cacheKey);
     if (cacheData) {
       return cacheData;
     }
@@ -291,8 +389,19 @@ export class EquipmentService {
       this.equipmentCount(where),
     ]);
 
-    const result = {
-      data: equipments,
+    const equipmentWithTag = await Promise.all(
+      equipments.map(async (e) => {
+        const equipmentTag = await this.getEquipmentTag(e.id);
+
+        return {
+          ...e,
+          equipmentTags: equipmentTag,
+        };
+      }),
+    );
+
+    const result: EquipmentResponse = {
+      data: equipmentWithTag,
       meta: {
         totalCount,
         page,
