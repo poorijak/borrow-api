@@ -38,7 +38,7 @@ export const seedEquipment = async (prisma: PrismaClient) => {
       const tagData = Array.from({ length: equipment.totalStock }).map(
         (_, index) => ({
           equipmentId: createdEquipment.id,
-          tagCode: `${tagName.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
+          tagCode: `${tagName.replace(/\s+/g, '').toUpperCase()}#${index + 1}`,
           status: 'available' as const,
         }),
       );

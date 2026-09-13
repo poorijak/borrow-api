@@ -45,7 +45,7 @@ export class EquipmentService {
         const namePrefix = tagName || title;
         const tagData = Array.from({ length: totalStock }).map((_, index) => ({
           equipmentId: newEquipment.id,
-          tagCode: `${namePrefix.replace(/\s+/g, '').toUpperCase()}-${index + 1}`,
+          tagCode: `${namePrefix.replace(/\s+/g, '').toUpperCase()}#${index + 1}`,
           status: 'available' as const,
         }));
 
@@ -111,7 +111,7 @@ export class EquipmentService {
     let prefix = '';
 
     if (lastTag?.tagCode) {
-      const match = lastTag.tagCode.match(/^(.*)-(\d+)$/);
+      const match = lastTag.tagCode.match(/^(.*)[#-](\d+)$/);
       if (match) {
         prefix = match[1];
         nextNumber = parseInt(match[2], 10) + 1;
@@ -128,7 +128,7 @@ export class EquipmentService {
         : 'TAG';
     }
 
-    const newTagCode = `${prefix}-${nextNumber}`;
+    const newTagCode = `${prefix}#${nextNumber}`;
 
     const created = await this.prisma.equipmentTag.create({
       data: {
