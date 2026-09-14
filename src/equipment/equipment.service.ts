@@ -100,6 +100,15 @@ export class EquipmentService {
   async createEquipmentTag(data: CreateEquipmentTagValue) {
     const { equipmentId, status } = data;
 
+    const equipment = await this.prisma.equipment.findUnique({
+      where: { id: equipmentId },
+      select: { id: true, title: true },
+    });
+
+    if (!equipment) {
+      throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
+    }
+
     const lastTag = await this.prisma.equipmentTag.findFirst({
       where: {
         equipmentId,
@@ -119,11 +128,7 @@ export class EquipmentService {
         prefix = lastTag.tagCode;
       }
     } else {
-      const equipment = await this.prisma.equipment.findUnique({
-        where: { id: equipmentId },
-        select: { title: true },
-      });
-      prefix = equipment?.title
+      prefix = equipment.title
         ? equipment.title.replace(/\s+/g, '').toUpperCase()
         : 'TAG';
     }
