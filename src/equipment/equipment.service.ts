@@ -275,6 +275,9 @@ export class EquipmentService {
         const availableQty = equipmentTags.filter(
           (tag) => tag.status === 'available',
         ).length;
+        const equipmentTagsSorted = equipmentTags.toSorted((a, b) =>
+          a.tagCode.localeCompare(b.tagCode, undefined, { numeric: true }),
+        );
 
         return {
           id,
@@ -294,7 +297,7 @@ export class EquipmentService {
             id: mainCategoryId,
             title: mainCategoryTitle,
           },
-          equipmentTags,
+          equipmentTags: equipmentTagsSorted,
         };
       },
     );
