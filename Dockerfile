@@ -31,6 +31,8 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 
 COPY --from=builder /app/dist ./dist
 
+RUN chown -R node:node /app
+
 USER node
 EXPOSE 3000
 CMD ["node", "dist/src/main"]
