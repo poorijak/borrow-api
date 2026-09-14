@@ -4,7 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Equipment, EquipmentResponse, EquipmentTag } from '@/types';
+import {
+  Equipment,
+  EquipmentPagination,
+  EquipmentResponse,
+  EquipmentTag,
+} from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
@@ -64,6 +69,15 @@ export class EquipmentService {
   }
 
   async updateData(id: string, data: Prisma.EquipmentUpdateInput) {
+    const existingEquipment = await this.prisma.equipment.findUnique({
+      where: {
+        id,
+      },
+    });
+
+    if (!existingEquipment) {
+      throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
+    }
     const updated = await this.prisma.equipment.update({
       where: { id },
       data,
@@ -89,8 +103,11 @@ export class EquipmentService {
       where: {
         equipmentId,
       },
-      orderBy: { createdAt: 'asc' },
     });
+
+    equipmentTag.sort((a, b) =>
+      a.tagCode.localeCompare(b.tagCode, undefined, { numeric: true }),
+    );
 
     await this.redis.set(cacheKey, equipmentTag, 60);
 
@@ -101,37 +118,41 @@ export class EquipmentService {
     const { equipmentId, status } = data;
 
     const equipment = await this.prisma.equipment.findUnique({
-      where: { id: equipmentId },
-      select: { id: true, title: true },
+      where: {
+        id: equipmentId,
+      },
+      select: {
+        id: true,
+        title: true,
+        equipmentTags: {
+          select: {
+            tagCode: true,
+          },
+        },
+      },
     });
 
     if (!equipment) {
       throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
     }
 
-    const lastTag = await this.prisma.equipmentTag.findFirst({
-      where: {
-        equipmentId,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    let prefix = equipment.title
+      ? equipment.title.replace(/\s+/g, '').toUpperCase()
+      : 'TAG';
 
-    let nextNumber = 1;
-    let prefix = '';
+    let maxNumber = 0;
 
-    if (lastTag?.tagCode) {
-      const match = lastTag.tagCode.match(/^(.*)[#-](\d+)$/);
+    for (const tag of equipment.equipmentTags) {
+      const match = tag.tagCode.match(/^(.*)[#-](\d+)$/);
+
       if (match) {
         prefix = match[1];
-        nextNumber = parseInt(match[2], 10) + 1;
-      } else {
-        prefix = lastTag.tagCode;
+        const num = parseInt(match[2], 10);
+        if (num > maxNumber) maxNumber = num;
       }
-    } else {
-      prefix = equipment.title
-        ? equipment.title.replace(/\s+/g, '').toUpperCase()
-        : 'TAG';
     }
+
+    const nextNumber = maxNumber + 1;
 
     const newTagCode = `${prefix}#${nextNumber}`;
 
@@ -212,7 +233,7 @@ export class EquipmentService {
     limit?: number;
     where?: Prisma.EquipmentWhereInput;
     orderBy?: Prisma.EquipmentOrderByWithRelationInput;
-  }): Promise<Equipment[]> {
+  }): Promise<EquipmentPagination[]> {
     const { skip, limit, where, orderBy } = params;
 
     const equipments = await this.prisma.equipment.findMany({
@@ -221,6 +242,7 @@ export class EquipmentService {
       where,
       orderBy,
       include: {
+        equipmentTags: true,
         category: {
           select: {
             title: true,
@@ -233,44 +255,48 @@ export class EquipmentService {
       },
     });
 
-    return await Promise.all(
-      equipments.map(
-        async ({
+    return equipments.map(
+      ({
+        id,
+        mainImage,
+        title,
+        description,
+        status,
+        equipmentTags,
+        updatedAt,
+        category,
+      }) => {
+        const mainCategoryTitle = category.mainCategory.title;
+        const mainCategoryId = category.mainCategory.id;
+        const totalStock = equipmentTags.length;
+        const borrowedQty = equipmentTags.filter(
+          (tag) => tag.status === 'borrowed',
+        ).length;
+        const availableQty = equipmentTags.filter(
+          (tag) => tag.status === 'available',
+        ).length;
+
+        return {
           id,
           mainImage,
           title,
           description,
+          totalStock,
+          borrowedQty,
+          availableQty,
           status,
-          updatedAt,
-          category,
-        }) => {
-          const mainCategoryTitle = category.mainCategory.title;
-          const mainCategoryId = category.mainCategory.id;
-          const totalStock = await this.getTotalStock(id);
-          const borrowedQty = await this.getBorrowedEquipment(id);
-          const availableQty = await this.getEquipmentTagAvailable(id);
-
-          return {
-            id,
-            mainImage,
-            title,
-            description,
-            totalStock,
-            borrowedQty,
-            availableQty,
-            status,
-            updatedAt: formatDateToDDMMYY(updatedAt),
-            subCategory: {
-              id: category.id,
-              title: category.title,
-            },
-            mainCategory: {
-              id: mainCategoryId,
-              title: mainCategoryTitle,
-            },
-          };
-        },
-      ),
+          updatedAt: formatDateToDDMMYY(updatedAt),
+          subCategory: {
+            id: category.id,
+            title: category.title,
+          },
+          mainCategory: {
+            id: mainCategoryId,
+            title: mainCategoryTitle,
+          },
+          equipmentTags,
+        };
+      },
     );
   }
 
@@ -307,6 +333,7 @@ export class EquipmentService {
                 description: true,
                 status: true,
                 subCategoryId: true,
+                equipmentTags: true,
               },
             },
           },
@@ -316,22 +343,21 @@ export class EquipmentService {
 
     if (!data) return { category: null };
 
-    const subCategory = await Promise.all(
-      data.equipmentSubCategories.map(async (s) => {
-        const equipments = await Promise.all(
-          s.equipment.map(async (eq) => ({
-            ...eq,
-            totalStock: await this.getTotalStock(eq.id),
-            borrowedQty: await this.getBorrowedEquipment(eq.id),
-            availableQty: await this.getEquipmentTagAvailable(eq.id),
-          })),
-        );
-        return {
-          ...s,
-          equipments,
-        };
-      }),
-    );
+    const subCategory = data.equipmentSubCategories.map((subCategory) => {
+      const equipments = subCategory.equipment.map((eq) => ({
+        ...eq,
+        totalStock: eq.equipmentTags.length,
+        borrowedQty: eq.equipmentTags.filter((tag) => tag.status === 'borrowed')
+          .length,
+        availableQty: eq.equipmentTags.filter(
+          (tag) => tag.status === 'available',
+        ).length,
+      }));
+      return {
+        ...subCategory,
+        equipments,
+      };
+    });
 
     const result = {
       category: {
@@ -357,7 +383,7 @@ export class EquipmentService {
       status,
       categoryId,
       subCategoryId,
-      page,
+      page = 1,
       limit = 10,
       totalStock = 'desc',
       search,
@@ -394,19 +420,8 @@ export class EquipmentService {
       this.equipmentCount(where),
     ]);
 
-    const equipmentWithTag = await Promise.all(
-      equipments.map(async (e) => {
-        const equipmentTag = await this.getEquipmentTag(e.id);
-
-        return {
-          ...e,
-          equipmentTags: equipmentTag,
-        };
-      }),
-    );
-
     const result: EquipmentResponse = {
-      data: equipmentWithTag,
+      data: equipments,
       meta: {
         totalCount,
         page,
@@ -444,17 +459,34 @@ export class EquipmentService {
   }
 
   async deleteEquipment(id: string) {
-    const existingEquipment = await this.getEquipmentById(id);
+    const existingEquipment = await this.prisma.equipment.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        mainImage: true,
+        equipmentTags: true,
+      },
+    });
 
     if (!existingEquipment) {
       throw new NotFoundException('ไม่พบอุปกรณ์นี้');
     }
 
+    const hasBorrowTag = existingEquipment.equipmentTags.some(
+      (tag) => tag.status === 'borrowed',
+    );
+
+    if (hasBorrowTag) {
+      throw new BadRequestException(
+        'ไม่สามารถลบอุปกรณ์ที่มีแท็กกำลังถูกยืมอยู่ได้',
+      );
+    }
+    const updated = await this.prisma.equipment.delete({ where: { id } });
+
     if (existingEquipment.mainImage) {
       await this.r2.deleteImage(existingEquipment.mainImage);
     }
-
-    const updated = await this.prisma.equipment.delete({ where: { id } });
 
     await this.redis.delPattern('equipment:*');
     await this.redis.delPattern('category:*');

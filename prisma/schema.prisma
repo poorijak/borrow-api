@@ -150,7 +150,7 @@ model EquipmentTag {
   updatedAt DateTime @updatedAt
 
   equipmentId String
-  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
 
   @@index([equipmentId])
   @@index([status])
@@ -199,7 +199,7 @@ model LabBooking {
   detail LabBookingDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id])
- 
+
   @@index([laboratoryId, slot, bookingDate])
   @@index([detailId])
   @@index([status, expiresAt])
