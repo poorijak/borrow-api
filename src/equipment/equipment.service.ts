@@ -20,6 +20,7 @@ import {
   UpdateEquipmentTagStatusValue,
 } from '@/schemas';
 import { RedisService } from '@/redis/redis.service';
+import { EquipmentGateway } from './equipment.gateway';
 
 @Injectable()
 export class EquipmentService {
@@ -27,6 +28,7 @@ export class EquipmentService {
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
     private readonly redis: RedisService,
+    private readonly EquipmentGateway: EquipmentGateway,
   ) {}
 
   async create(data: EquipmentValue) {
@@ -105,7 +107,7 @@ export class EquipmentService {
       },
     });
 
-    equipmentTag.sort((a, b) =>
+    equipmentTag.toSorted((a, b) =>
       a.tagCode.localeCompare(b.tagCode, undefined, { numeric: true }),
     );
 
@@ -192,6 +194,8 @@ export class EquipmentService {
 
     await this.redis.delPattern('equipment:*');
 
+    this.EquipmentGateway.notifyEquipmentUpdated(updated.equipmentId);
+
     return updated;
   }
 
@@ -215,6 +219,8 @@ export class EquipmentService {
     });
 
     await this.redis.delPattern('equipment:*');
+
+    this.EquipmentGateway.notifyEquipmentUpdated(deleted.equipmentId);
 
     return deleted;
   }
