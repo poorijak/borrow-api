@@ -19,6 +19,7 @@ const allowOrigins = [
     origin: allowOrigins,
     credentials: true,
   },
+  namespace: '/category',
 })
 export class CategoryGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
