@@ -9,6 +9,7 @@ import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { RedisService } from '@/redis/redis.service';
+import { CategoryGateway } from './category.gateway';
 
 @Injectable()
 export class CategoryService {
@@ -16,6 +17,7 @@ export class CategoryService {
     private readonly prisma: PrismaService,
     private r2: R2Service,
     private redis: RedisService,
+    private categoryGateway: CategoryGateway,
   ) {}
   async createMain(data: Prisma.EquipmentCategoryCreateInput) {
     const cate = await this.prisma.equipmentCategory.create({
@@ -23,6 +25,8 @@ export class CategoryService {
     });
 
     await this.redis.delPattern('category:*');
+
+    this.categoryGateway.notifyCategoryUpdated(cate.id);
 
     return cate;
   }
@@ -64,6 +68,8 @@ export class CategoryService {
     await this.redis.delPattern('category:*');
     await this.redis.delPattern('equipment:*');
 
+    this.categoryGateway.notifySubCategoryUpdate(subCate.id);
+
     return subCate;
   }
 
@@ -81,6 +87,8 @@ export class CategoryService {
 
     await this.redis.delPattern('category:*');
     await this.redis.delPattern('equipment:*');
+
+    this.categoryGateway.notifyCategoryUpdated(updated.id);
 
     return updated;
   }
@@ -309,8 +317,12 @@ export class CategoryService {
       }
     }
 
-    await this.prisma.equipmentCategory.delete({ where: { id } });
+    const category = await this.prisma.equipmentCategory.delete({
+      where: { id },
+    });
     await this.redis.delPattern('category:*');
+
+    this.categoryGateway.notifyCategoryUpdated(category.id);
 
     return { success: true };
   }
@@ -322,12 +334,15 @@ export class CategoryService {
       throw new NotFoundException('ไม่พบหมวดหมู่นี้');
     }
 
-    await this.prisma.equipmentSubCategory.delete({
+    const subCate = await this.prisma.equipmentSubCategory.delete({
       where: { id },
     });
 
     await this.redis.delPattern('category:*');
     await this.redis.delPattern('equipment:*');
+
+    this.categoryGateway.notifySubCategoryUpdate(subCate.id);
+
     return { success: true };
   }
 
@@ -350,6 +365,8 @@ export class CategoryService {
     });
 
     await this.redis.delPattern('category:*');
+
+    this.categoryGateway.notifyCategoryUpdated(updated.id);
 
     return updated;
   }

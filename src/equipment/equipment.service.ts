@@ -67,6 +67,8 @@ export class EquipmentService {
     await this.redis.delPattern('equipment:*');
     await this.redis.delPattern('category:*');
 
+    this.EquipmentGateway.notifyEquipmentUpdated(created.id);
+
     return created;
   }
 
@@ -86,6 +88,8 @@ export class EquipmentService {
     });
 
     await this.redis.delPattern('equipment:*');
+
+    this.EquipmentGateway.notifyEquipmentUpdated(updated.id);
 
     return updated;
   }
@@ -167,6 +171,8 @@ export class EquipmentService {
     });
 
     await this.redis.delPattern('equipment:*');
+
+    this.EquipmentGateway.notifyEquipmentUpdated(created.equipmentId);
 
     return created;
   }
@@ -464,6 +470,8 @@ export class EquipmentService {
 
     await this.redis.delPattern('equipment:*');
 
+    this.EquipmentGateway.notifyEquipmentUpdated(update.id);
+
     return update;
   }
 
@@ -499,6 +507,8 @@ export class EquipmentService {
 
     await this.redis.delPattern('equipment:*');
     await this.redis.delPattern('category:*');
+
+    this.EquipmentGateway.notifyEquipmentUpdated(updated.id);
 
     return updated;
   }

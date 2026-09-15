@@ -9,7 +9,7 @@ import { UserModule } from './user/user.module';
 import { AdminModule } from './admin/admin.module';
 import { UploadModule } from './upload/upload.module';
 import { CategoryModule } from './category/category.module';
-import { EquipmentModule } from './equipment/equipment.module';
+import { EquipmentModule } from './laboratory/equipment.module';
 import { CourseModule } from './course/course.module';
 import { LaboratoryModule } from './laboratory/laboratory.module';
 import { MyBagModule } from './my-bag/my-bag.module';
