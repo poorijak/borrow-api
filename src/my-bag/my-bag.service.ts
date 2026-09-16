@@ -10,6 +10,7 @@ import { Prisma, TimeSlot } from '@prisma/client';
 import { formatDateToYYYYMMDD } from 'src/common/libs/formater/format.date';
 import { LaboratoryService } from 'src/laboratory/laboratory.service';
 import { EquipmentService } from 'src/equipment/equipment.service';
+import { MyBagGateway } from './my-bag.gateway';
 
 type BagItemType = 'equipment' | 'lab';
 
@@ -20,6 +21,7 @@ export class MyBagService {
     private readonly userService: UserService,
     private readonly labService: LaboratoryService,
     private readonly equipmentService: EquipmentService,
+    private readonly bagGateway: MyBagGateway,
   ) {}
 
   async getMyBag(userId: string) {
@@ -97,6 +99,8 @@ export class MyBagService {
         throw error;
       }
     }
+
+    this.bagGateway.notifyBagUpdated(userId);
 
     return this.getMyBag(userId);
   }
@@ -309,19 +313,33 @@ export class MyBagService {
 
     const updatedBag = await this.syncBagTotals(existingItem.bagId);
 
+    const bag = await this.prisma.borrowBag.findUnique({
+      where: { id: existingItem.bagId },
+      select: { userId: true },
+    });
+    if (bag) this.bagGateway.notifyBagUpdated(bag.userId);
+
     return { status: 'success', bag: updatedBag };
   }
 
   async deleteBagItem(itemId: string, type: 'lab' | 'equipment') {
     if (type === 'lab') {
-      return this.prisma.bagLabItem.delete({
+      const labItem = await this.prisma.bagLabItem.delete({
         where: { id: itemId },
+        include: { borrowBag: { select: { userId: true } } },
       });
+      if (labItem.borrowBag)
+        this.bagGateway.notifyBagUpdated(labItem.borrowBag.userId);
+      return labItem;
     }
 
-    return this.prisma.bagEquipmentItem.delete({
+    const equipmentItem = await this.prisma.bagEquipmentItem.delete({
       where: { id: itemId },
+      include: { bag: { select: { userId: true } } },
     });
+    if (equipmentItem.bag)
+      this.bagGateway.notifyBagUpdated(equipmentItem.bag.userId);
+    return equipmentItem;
   }
 
   async selectedBagItem(itemId: string, type: BagItemType) {
@@ -385,6 +403,8 @@ export class MyBagService {
         },
       });
 
+      this.bagGateway.notifyBagUpdated(borrowBag.userId);
+
       return { message: 'equipment update success' };
     }
     if (type === 'lab') {
@@ -401,6 +421,8 @@ export class MyBagService {
           isSelected: !allSelected,
         },
       });
+
+      this.bagGateway.notifyBagUpdated(borrowBag.userId);
 
       return { message: 'lab update success' };
     }

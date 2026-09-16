@@ -13,19 +13,43 @@ const baseSchema = z.object({
       message: `คำอธิบายต้องมีความยาวอย่างน้อย ${MIN_DESCRIPTION_LENGTH} อักษร`,
     }),
   subCategoryId: z.string().min(1, { message: 'กรุณาเลือกหมวดหมู่ย่อย' }),
-  totalStock: z.coerce.number({ message: 'สต๊อกทั้งหมดต้องเป็นตัวเลข' }),
+  totalStock: z.coerce
+    .number({ message: 'สต๊อกทั้งหมดต้องเป็นตัวเลข' })
+    .optional(),
   tagName: z
     .string({ message: 'กรุณากรอกเลขกำกับอุปกรณ์' })
     .min(1, { message: 'กรุณากรอกเลขกำกับอุปกรณ์' })
     .optional(),
 });
 
-export const equipmentSchema = baseSchema.extend({
-  imageKey: z.string(),
-  mainCategoryId: z.string().optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  eqiupmentId: z.string().optional(),
-});
+export const equipmentSchema = baseSchema
+  .extend({
+    imageKey: z.string(),
+    mainCategoryId: z.string().optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+    eqiupmentId: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const isCreate = !data.eqiupmentId;
+
+    if (isCreate) {
+      if (!data.tagName || data.tagName.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['tagName'],
+          message: 'กรุณากรอกเลขกำกับอุปกรณ์',
+        });
+      }
+
+      if (!data.totalStock || data.totalStock <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['totalStock'],
+          message: 'กรุณากรอกจำนวนอุปกรณ์ที่เพิ่มเข้ามา',
+        });
+      }
+    }
+  });
 
 export const equipmentFormSchema = baseSchema
   .extend({
@@ -36,21 +60,41 @@ export const equipmentFormSchema = baseSchema
     status: z.enum(['active', 'inactive']).optional(),
   })
   .superRefine((data, ctx) => {
+    const isCreate = !data.eqiupmentId;
+
+    if (isCreate) {
+      if (!data.tagName || data.tagName.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['tagName'],
+          message: 'กรุณากรอกเลขกำกับอุปกรณ์',
+        });
+      }
+
+      if (!data.totalStock || data.totalStock <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['totalStock'],
+          message: 'กรุณากรอกจำนวนอุปกรณ์ที่เพิ่มเข้ามา',
+        });
+      }
+    }
+
     const imageFile = data.imageFile instanceof File;
     const imageKey =
       typeof data.imageKey === 'string' && data.imageKey.trim().length > 0;
 
     if (!imageFile && !imageKey) {
-      (ctx.addIssue({
+      ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['imageFile'],
         message: 'กรุณาเลือกรูปภาพหรือใช้รูปเดิม',
-      }),
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['imageKey'],
-          message: 'กรุณาเลือกรูปภาพหรือใช้รูปเดิม',
-        }));
+      });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['imageKey'],
+        message: 'กรุณาเลือกรูปภาพหรือใช้รูปเดิม',
+      });
     }
   });
 

@@ -14,6 +14,7 @@ import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { RedisService } from '@/redis/redis.service';
+import { LaboratoryGateway } from './laboratory.gateway';
 
 @Injectable()
 export class LaboratoryService {
@@ -22,12 +23,15 @@ export class LaboratoryService {
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
     private readonly redis: RedisService,
+    private readonly laboratorySocket: LaboratoryGateway,
   ) {}
 
   async create(data: Prisma.LaboratoryCreateInput) {
     const created = await this.prisma.laboratory.create({ data });
 
     await this.redis.delPattern('laboratory:*');
+
+    this.laboratorySocket.notifyLaboratory(created.id);
 
     return created;
   }
@@ -55,6 +59,8 @@ export class LaboratoryService {
     });
 
     await this.redis.delPattern('laboratory:*');
+
+    this.laboratorySocket.notifyLaboratory(result.id);
 
     return result;
   }
@@ -150,6 +156,8 @@ export class LaboratoryService {
     });
 
     await this.redis.delPattern('laboratory:*');
+
+    this.laboratorySocket.notifyLaboratory(updated.id);
 
     return updated;
   }
@@ -251,6 +259,8 @@ export class LaboratoryService {
     const deleted = await this.prisma.laboratory.delete({ where: { id } });
 
     await this.redis.delPattern('laboratory:*');
+
+    this.laboratorySocket.notifyLaboratory(deleted.id);
 
     return deleted;
   }

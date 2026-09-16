@@ -30,7 +30,7 @@ export class CategoryGateway
   private logger = new Logger(CategoryGateway.name);
 
   afterInit() {
-    this.logger.log('Equipment WebSocket Gateway Initialized (Single Server)');
+    this.logger.log('Category WebSocket Gateway Initialized (Single Server)');
   }
 
   handleConnection(client: Socket, ...args: any[]) {
@@ -42,6 +42,8 @@ export class CategoryGateway
   }
 
   notifyCategoryUpdated(categoryId: string) {
+    console.log('main category', categoryId);
+
     this.server.emit('category:updated', {
       categoryId,
       timeStamp: new Date().toISOString(),
@@ -49,6 +51,8 @@ export class CategoryGateway
   }
 
   notifySubCategoryUpdate(subCategoryId: string) {
+    console.log('sub category', subCategoryId);
+
     this.server.emit('category:subCategory:updated', {
       subCategoryId,
       timeStamp: new Date().toISOString(),

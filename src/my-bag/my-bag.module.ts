@@ -4,10 +4,11 @@ import { MyBagController } from './my-bag.controller';
 import { UserModule } from 'src/user/user.module';
 import { LaboratoryModule } from 'src/laboratory/laboratory.module';
 import { EquipmentModule } from '@/laboratory/equipment.module';
+import { MyBagGateway } from './my-bag.gateway';
 
 @Module({
   imports: [UserModule, LaboratoryModule, EquipmentModule],
   controllers: [MyBagController],
-  providers: [MyBagService],
+  providers: [MyBagService, MyBagGateway],
 })
 export class MyBagModule {}
