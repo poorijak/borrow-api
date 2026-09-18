@@ -277,13 +277,11 @@ export class EquipmentService {
         equipmentTags,
         updatedAt,
         category,
+        borrowedQty,
       }) => {
         const mainCategoryTitle = category.mainCategory.title;
         const mainCategoryId = category.mainCategory.id;
         const totalStock = equipmentTags.length;
-        const borrowedQty = equipmentTags.filter(
-          (tag) => tag.status === 'borrowed',
-        ).length;
         const availableQty = equipmentTags.filter(
           (tag) => tag.status === 'available',
         ).length;
@@ -349,6 +347,7 @@ export class EquipmentService {
                 status: true,
                 subCategoryId: true,
                 equipmentTags: true,
+                borrowedQty: true,
               },
             },
           },
@@ -362,8 +361,7 @@ export class EquipmentService {
       const equipments = subCategory.equipment.map((eq) => ({
         ...eq,
         totalStock: eq.equipmentTags.length,
-        borrowedQty: eq.equipmentTags.filter((tag) => tag.status === 'borrowed')
-          .length,
+        borrowedQty: eq.borrowedQty,
         availableQty: eq.equipmentTags.filter(
           (tag) => tag.status === 'available',
         ).length,

@@ -27,10 +27,10 @@ export const equipmentSchema = baseSchema
     imageKey: z.string(),
     mainCategoryId: z.string().optional(),
     status: z.enum(['active', 'inactive']).optional(),
-    eqiupmentId: z.string().optional(),
+    equipmentId: z.string().optional(),
   })
   .superRefine((data, ctx) => {
-    const isCreate = !data.eqiupmentId;
+    const isCreate = !data.equipmentId;
 
     if (isCreate) {
       if (!data.tagName || data.tagName.trim().length === 0) {
@@ -53,14 +53,14 @@ export const equipmentSchema = baseSchema
 
 export const equipmentFormSchema = baseSchema
   .extend({
-    eqiupmentId: z.string().optional(),
+    equipmentId: z.string().optional(),
     imageFile: z.instanceof(File).optional(),
     imageKey: z.string().optional(),
     mainCategoryId: string().optional(),
     status: z.enum(['active', 'inactive']).optional(),
   })
   .superRefine((data, ctx) => {
-    const isCreate = !data.eqiupmentId;
+    const isCreate = !data.equipmentId;
 
     if (isCreate) {
       if (!data.tagName || data.tagName.trim().length === 0) {
@@ -127,4 +127,3 @@ export type UpdateEquipmentTagStatusValue = z.infer<
   typeof updateEquipmentTagStatusSchema
 >;
 export type UpdateEquipmentTagStatusRequest = UpdateEquipmentTagStatusValue;
-

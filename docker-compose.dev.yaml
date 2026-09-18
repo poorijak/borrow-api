@@ -13,6 +13,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Bangkok
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +23,7 @@ services:
       retries: 20
     networks:
       - borrow-api-network
-  
+
   redis:
     image: redis:7-alpine
     container_name: borrow-redis
@@ -32,7 +33,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -66,6 +67,7 @@ services:
       REDIS_PORT: 6379
       CHOKIDAR_USEPOLLING: "true"
       NODE_ENV: development
+      TZ: Asia/Bangkok
     command: >
       sh -c "
         npx prisma generate &&
