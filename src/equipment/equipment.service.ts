@@ -244,7 +244,9 @@ export class EquipmentService {
     skip?: number;
     limit?: number;
     where?: Prisma.EquipmentWhereInput;
-    orderBy?: Prisma.EquipmentOrderByWithRelationInput;
+    orderBy?:
+      | Prisma.EquipmentOrderByWithRelationInput
+      | Prisma.EquipmentOrderByWithRelationInput[];
   }): Promise<EquipmentPagination[]> {
     const { skip, limit, where, orderBy } = params;
 
@@ -403,7 +405,13 @@ export class EquipmentService {
     } = query;
 
     const where: Prisma.EquipmentWhereInput = {};
-    const orderBy: Prisma.EquipmentOrderByWithRelationInput = {};
+    const orderBy: Prisma.EquipmentOrderByWithRelationInput[] = [
+      {
+        category: {
+          title: 'asc',
+        },
+      },
+    ];
 
     if (status) where.status = status;
 
@@ -421,9 +429,11 @@ export class EquipmentService {
     }
 
     if (totalStock) {
-      orderBy.equipmentTags = {
-        _count: totalStock,
-      };
+      orderBy.push({
+        equipmentTags: {
+          _count: totalStock,
+        },
+      });
     }
 
     const skip = (page - 1) * limit;

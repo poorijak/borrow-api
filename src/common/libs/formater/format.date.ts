@@ -1,11 +1,10 @@
-import dayjs from 'dayjs';
-import 'dayjs/locale/th';
+import dayjs from 'src/common/libs/day';
 
 export const formatDateToDDMMYY = (date: Date | undefined | null) => {
   if (!date) {
     return 'No due date';
   }
-  return dayjs(date).format('DD/MM/YYYY HH:mm:ss').split('-', 3).join(' ');
+  return dayjs(date).tz().format('DD/MM/YYYY HH:mm:ss').split('-', 3).join(' ');
 };
 
 export const formatDateToYYYYMMDD = (date: Date | undefined | null) => {
