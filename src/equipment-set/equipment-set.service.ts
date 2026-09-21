@@ -1,0 +1,361 @@
+import { EquipmentGateway } from '@/equipment/equipment.gateway';
+import { RedisService } from '@/redis/redis.service';
+import { R2Service } from '@/common/cloudflare/r2.service';
+import {
+  AddEquipmentInSetValue,
+  EquipmentSetVale,
+} from '@/schemas/equipment-set.schema';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from 'prisma/prisma.service';
+
+import { EquipmentSet, EquipmentSetResponse } from '@/types';
+import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
+import { GetEquipmentSetQueryDto } from './dto/equipment-set.dto';
+
+export type GetEquipmentSetsParams = {
+  skip?: number;
+  limit?: number;
+  where?: Prisma.EquipmentSetWhereInput;
+};
+
+@Injectable()
+export class EquipmentSetService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly equipmentSetGateway: EquipmentGateway,
+    private readonly redis: RedisService,
+    private readonly r2: R2Service,
+  ) {}
+
+  async create(data: EquipmentSetVale) {
+    const { title, description, equipmentSetItem, imageKey } = data;
+
+    const existingSet = await this.prisma.equipmentSet.findUnique({
+      where: { title },
+    });
+
+    if (existingSet) {
+      throw new BadRequestException('ชื่อเซ็ตอุปกรณ์นี้มีอยู่ในระบบแล้ว');
+    }
+
+    if (!equipmentSetItem || equipmentSetItem.length === 0) {
+      throw new BadRequestException('กรุณาเลือกอุปกรณ์ในชุดอุปกรณ์');
+    }
+
+    const equipmentIds = equipmentSetItem.map((item) => item.equipmentId);
+    const existingEquipments = await this.prisma.equipment.findMany({
+      where: { id: { in: equipmentIds } },
+      select: { id: true },
+    });
+
+    if (existingEquipments.length !== equipmentIds.length) {
+      throw new BadRequestException('มีอุปกรณ์บางรายการที่ไม่มีอยู่ในระบบ');
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const newEquipmentSet = await tx.equipmentSet.create({
+        data: {
+          title,
+          description,
+          mainImage: imageKey || '',
+          equipmentSetItems: {
+            create: equipmentSetItem.map((item) => ({
+              equipmentId: item.equipmentId,
+              quantity: item.quantity,
+            })),
+          },
+        },
+        include: {
+          equipmentSetItems: {
+            include: {
+              equipment: true,
+            },
+          },
+        },
+      });
+
+      return newEquipmentSet;
+    });
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentUpdated(created.id);
+
+    return created;
+  }
+
+  async getEquipmentSets(
+    params: GetEquipmentSetsParams,
+  ): Promise<EquipmentSet[]> {
+    const { skip, limit, where } = params;
+
+    const equipmentSets = await this.prisma.equipmentSet.findMany({
+      skip,
+      take: limit,
+      where,
+      include: {
+        equipmentSetItems: {
+          select: {
+            id: true,
+            setId: true,
+            equipmentId: true,
+            quantity: true,
+            equipment: {
+              include: {
+                category: {
+                  select: {
+                    id: true,
+                    title: true,
+                    mainCategory: {
+                      select: { id: true, title: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return equipmentSets.map(
+      ({
+        id,
+        title,
+        description,
+        mainImage,
+        status,
+        createdAt,
+        updatedAt,
+        equipmentSetItems,
+      }) => {
+        const totalQuantity = equipmentSetItems.reduce(
+          (acc, item) => acc + item.quantity,
+          0,
+        );
+
+        return {
+          id,
+          title,
+          description,
+          mainImage,
+          status,
+          createdAt: formatDateToDDMMYY(createdAt),
+          updatedAt: formatDateToDDMMYY(updatedAt),
+          equipmentSetItems: equipmentSetItems.map((item) => ({
+            id: item.id,
+            setId: item.setId,
+            equipmentId: item.equipmentId,
+            quantity: item.quantity,
+            equipment: {
+              id: item.equipment.id,
+              title: item.equipment.title,
+              mainImage: item.equipment.mainImage,
+              description: item.equipment.description,
+              status: item.equipment.status,
+              subCategory: {
+                id: item.equipment.category.id,
+                title: item.equipment.category.title,
+              },
+              mainCategory: {
+                id: item.equipment.category.mainCategory.id,
+                title: item.equipment.category.mainCategory.title,
+              },
+            },
+          })),
+          totalQuantity,
+        };
+      },
+    );
+  }
+
+  async getEquipmentSetCount(where?: Prisma.EquipmentSetWhereInput) {
+    return await this.prisma.equipmentSet.count({ where });
+  }
+
+  async getEquipmentPaginated(query: GetEquipmentSetQueryDto) {
+    const cacheKey = `equipment-set:list:${JSON.stringify(query)}`;
+
+    const cacheData = await this.redis.get<EquipmentSetResponse>(cacheKey);
+
+    if (cacheData) {
+      return cacheData;
+    }
+
+    const { status, search, limit = 10, page = 1 } = query;
+
+    const where: Prisma.EquipmentSetWhereInput = {};
+
+    if (status) where.status = status;
+
+    if (search && search.length > 0) {
+      where.OR = [{ title: { contains: search, mode: 'insensitive' } }];
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [set, totalCount] = await Promise.all([
+      this.getEquipmentSets({ skip, limit, where }),
+      this.getEquipmentSetCount(where),
+    ]);
+
+    const result: EquipmentSetResponse = {
+      data: set,
+      meta: {
+        totalCount,
+        page,
+        totalPage: Math.ceil(totalCount / limit),
+      },
+    };
+
+    await this.redis.set(cacheKey, result, 300);
+
+    return result;
+  }
+
+  async updateEquipmentSetDetails(data: EquipmentSetVale) {
+    const { imageKey, title, description, equipmentSetId } = data;
+
+    const existingEquipmentSet = await this.prisma.equipmentSet.findUnique({
+      where: {
+        id: equipmentSetId,
+      },
+    });
+
+    if (!existingEquipmentSet) {
+      throw new NotFoundException('ไม่พบเซ็ตอุปกรณ์นี้');
+    }
+
+    const updated = await this.prisma.equipmentSet.update({
+      where: {
+        id: existingEquipmentSet.id,
+      },
+      data: {
+        title,
+        description,
+        mainImage: imageKey,
+      },
+    });
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentUpdated(updated.id);
+
+    return updated;
+  }
+
+  async addEquipmentInSet(data: AddEquipmentInSetValue) {
+    const { equipmentSetId, equipmentSetItem } = data;
+
+    const existingEquipmentSet = await this.prisma.equipmentSet.findUnique({
+      where: {
+        id: equipmentSetId,
+      },
+    });
+
+    if (!existingEquipmentSet) {
+      throw new NotFoundException('ไม่พบเซ็ตอุปกรณ์นี้');
+    }
+
+    if (!equipmentSetItem || equipmentSetItem.length === 0) {
+      throw new BadRequestException(
+        'กรุณาเลือกอุปกรณ์ในชุดอุปกรณ์อย่างน้อย 1 รายการ',
+      );
+    }
+
+    const existingIds = equipmentSetItem.map((item) => item.equipmentId);
+
+    const existingEquipments = await this.prisma.equipment.findMany({
+      where: { id: { in: existingIds } },
+      select: { id: true },
+    });
+
+    if (existingIds.length !== existingEquipments.length) {
+      throw new BadRequestException('มีอุปกรณ์บางรายการที่ไม่มีอยู่ในระบบ');
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.equipmentSetItem.deleteMany({
+        where: {
+          setId: existingEquipmentSet.id,
+          equipmentId: { notIn: existingIds },
+        },
+      });
+
+      const updates = equipmentSetItem.map((item) =>
+        tx.equipmentSetItem.upsert({
+          where: {
+            setId_equipmentId: {
+              setId: existingEquipmentSet.id,
+              equipmentId: item.equipmentId,
+            },
+          },
+          update: {
+            quantity: item.quantity,
+          },
+          create: {
+            setId: existingEquipmentSet.id,
+            equipmentId: item.equipmentId,
+            quantity: item.quantity,
+          },
+        }),
+      );
+
+      return Promise.all(updates);
+    });
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentUpdated(existingEquipmentSet.id);
+
+    return result;
+  }
+
+  async deleteEquipmentSetItem(equipmentItemId: string) {
+    const existingEquipment = await this.prisma.equipmentSetItem.findUnique({
+      where: { id: equipmentItemId },
+    });
+
+    if (!existingEquipment) {
+      throw new NotFoundException('ไม่พบอุปกรณ์ของเซ็ตนี้');
+    }
+
+    const deleted = await this.prisma.equipmentSetItem.delete({
+      where: { id: equipmentItemId },
+    });
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentUpdated(existingEquipment.setId);
+
+    return deleted;
+  }
+
+  async deleteEquipmentSet(id: string) {
+    const existingEquipmentSet = await this.prisma.equipmentSet.findUnique({
+      where: { id },
+    });
+
+    if (!existingEquipmentSet) {
+      throw new NotFoundException('ไม่พบเซ็ตอุปกรณ์นี้');
+    }
+
+    const deleted = await this.prisma.equipmentSet.delete({
+      where: { id },
+    });
+
+    if (existingEquipmentSet.mainImage?.trim()) {
+      try {
+        await this.r2.deleteImage(existingEquipmentSet.mainImage);
+      } catch (err) {
+        console.error('Failed to delete equipment set image from R2:', err);
+      }
+    }
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentUpdated(id);
+
+    return deleted;
+  }
+}

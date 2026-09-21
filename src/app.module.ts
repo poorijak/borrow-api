@@ -18,6 +18,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ApprovalModule } from './approval/approval.module';
 import { RequestModule } from './request/request.module';
 import { RedisModule } from './redis/redis.module';
+import { EquipmentSetModule } from './equipment-set/equipment-set.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { RedisModule } from './redis/redis.module';
     CheckoutModule,
     ApprovalModule,
     RequestModule,
+    EquipmentSetModule,
   ],
   controllers: [AppController],
   providers: [AppService],

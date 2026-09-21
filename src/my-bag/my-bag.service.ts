@@ -219,10 +219,7 @@ export class MyBagService {
       include: { equipment: true },
     });
 
-    console.log(currentItem?.equipment.title);
     const currentCount = currentItem?.itemCount || 0;
-
-    console.log(currentCount);
 
     if (currentCount + 1 > totalStock) {
       throw new BadRequestException(
