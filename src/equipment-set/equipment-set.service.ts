@@ -1,4 +1,3 @@
-import { EquipmentGateway } from '@/equipment/equipment.gateway';
 import { RedisService } from '@/redis/redis.service';
 import { R2Service } from '@/common/cloudflare/r2.service';
 import {
@@ -84,7 +83,7 @@ export class EquipmentSetService {
     });
 
     await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentUpdated(created.id);
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(created.id);
 
     return created;
   }
@@ -243,7 +242,7 @@ export class EquipmentSetService {
     });
 
     await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentUpdated(updated.id);
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(updated.id);
 
     return updated;
   }
@@ -309,7 +308,7 @@ export class EquipmentSetService {
     });
 
     await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentUpdated(existingEquipmentSet.id);
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(existingEquipmentSet.id);
 
     return result;
   }
@@ -328,7 +327,7 @@ export class EquipmentSetService {
     });
 
     await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentUpdated(existingEquipment.setId);
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(existingEquipment.setId);
 
     return deleted;
   }
@@ -355,7 +354,7 @@ export class EquipmentSetService {
     }
 
     await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentUpdated(id);
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(id);
 
     return deleted;
   }
