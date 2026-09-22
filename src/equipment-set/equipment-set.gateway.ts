@@ -17,7 +17,7 @@ const allowOrigins = [
 @WebSocketGateway({
   cors: {
     origin: allowOrigins,
-    credentails: true,
+    credentials: true,
   },
   namespace: '/equipment-set',
 })

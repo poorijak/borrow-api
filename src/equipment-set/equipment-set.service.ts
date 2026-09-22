@@ -16,6 +16,7 @@ import { PrismaService } from 'prisma/prisma.service';
 import { EquipmentSet, EquipmentSetResponse } from '@/types';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { GetEquipmentSetQueryDto } from './dto/equipment-set.dto';
+import { EquipmentSetGateway } from './equipment-set.gateway';
 
 export type GetEquipmentSetsParams = {
   skip?: number;
@@ -27,7 +28,7 @@ export type GetEquipmentSetsParams = {
 export class EquipmentSetService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly equipmentSetGateway: EquipmentGateway,
+    private readonly equipmentSetGateway: EquipmentSetGateway,
     private readonly redis: RedisService,
     private readonly r2: R2Service,
   ) {}
