@@ -18,6 +18,10 @@ import {
   equipmentSetSchema,
   type EquipmentSetVale,
 } from '@/schemas/equipment-set.schema';
+import {
+  type UpdateStatusSchema,
+  updateStatusSchema,
+} from '@/schemas/category.schema';
 import { GetEquipmentSetQueryDto } from './dto/equipment-set.dto';
 import { EquipmentSetResponse } from '@/types';
 
@@ -49,6 +53,16 @@ export class EquipmentSetController {
     return this.equipmentSetService.updateEquipmentSetDetails(body);
   }
 
+  @Patch(':id/status')
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  updateStatus(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateStatusSchema))
+    data: UpdateStatusSchema,
+  ) {
+    return this.equipmentSetService.updateEquipmentSetStatus(id, data);
+  }
+
   @Post('/equipmentItem')
   @Roles(Role.ADMIN, Role.MODERATOR)
   addEquipmentInSet(
@@ -58,14 +72,8 @@ export class EquipmentSetController {
     return this.equipmentSetService.addEquipmentInSet(body);
   }
 
-  @Delete('item/:equipmentItemId')
-  @Roles(Role.ADMIN, Role.MODERATOR)
-  deleteEquipmentSetItem(@Param('equipmentItemId') equipmentItemId: string) {
-    return this.equipmentSetService.deleteEquipmentSetItem(equipmentItemId);
-  }
-
   @Delete(':id')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MODERATOR)
   deleteEquipmentSet(@Param('id') id: string) {
     return this.equipmentSetService.deleteEquipmentSet(id);
   }

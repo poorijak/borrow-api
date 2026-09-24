@@ -247,6 +247,33 @@ export class EquipmentSetService {
     return updated;
   }
 
+  async updateEquipmentSetStatus(
+    id: string,
+    data: Prisma.EquipmentSetUpdateInput,
+  ) {
+    const existingEquipmentSet = await this.prisma.equipmentSet.findUnique({
+      where: { id },
+    });
+
+    if (!existingEquipmentSet) {
+      throw new NotFoundException('ไม่พบชุดอุปกรณ์นี้');
+    }
+
+    if (existingEquipmentSet.status === data.status) {
+      throw new BadRequestException('คุณทำการอัพเดตสถานะเดิม');
+    }
+
+    const updated = await this.prisma.equipmentSet.update({
+      where: { id },
+      data,
+    });
+
+    await this.redis.delPattern('equipment-set:*');
+    this.equipmentSetGateway.notifyEquipmentSetUpdated(updated.id);
+
+    return updated;
+  }
+
   async addEquipmentInSet(data: AddEquipmentInSetValue) {
     const { equipmentSetId, equipmentSetItem } = data;
 
@@ -311,25 +338,6 @@ export class EquipmentSetService {
     this.equipmentSetGateway.notifyEquipmentSetUpdated(existingEquipmentSet.id);
 
     return result;
-  }
-
-  async deleteEquipmentSetItem(equipmentItemId: string) {
-    const existingEquipment = await this.prisma.equipmentSetItem.findUnique({
-      where: { id: equipmentItemId },
-    });
-
-    if (!existingEquipment) {
-      throw new NotFoundException('ไม่พบอุปกรณ์ของเซ็ตนี้');
-    }
-
-    const deleted = await this.prisma.equipmentSetItem.delete({
-      where: { id: equipmentItemId },
-    });
-
-    await this.redis.delPattern('equipment-set:*');
-    this.equipmentSetGateway.notifyEquipmentSetUpdated(existingEquipment.setId);
-
-    return deleted;
   }
 
   async deleteEquipmentSet(id: string) {
