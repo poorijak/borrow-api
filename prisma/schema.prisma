@@ -47,7 +47,9 @@ enum EquipmentStatus {
   pending
   approved
   rejected
+  expired
   picked_up
+  overDue
   returned
 }
 
@@ -107,6 +109,7 @@ model EquipmentCategory {
   updatedAt              DateTime               @updatedAt
   status                 ActiveStatus
   equipmentSubCategories EquipmentSubCategory[]
+  equipmentBookings      EquipmentBooking[]
 }
 
 model EquipmentSubCategory {
@@ -138,8 +141,41 @@ model Equipment {
   equipmentRequestItems EquipmentRequestItem[]
   equipmentTags         EquipmentTag[]
   equipmentSetItems     EquipmentSetItem[]
+  equipmentBookings     EquipmentBooking[]
 
   @@index([subCategoryId, status])
+}
+
+model EquipmentBooking {
+  id             String          @id @default(uuid())
+  equipmentId    String
+  equipmentTagId String
+  detailId       String
+  bookingDate    DateTime
+  returnDate     DateTime
+  status         EquipmentStatus @default(pending)
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+
+  teacherId         String?
+  teacherApprovedAt DateTime?
+  teacherRejectedAt DateTime?
+
+  staffId         String?
+  staffApprovedAt DateTime?
+  staffRejectedAt DateTime?
+
+  equipmentTag        EquipmentTag       @relation(fields: [equipmentTagId], references: [id], onDelete: Cascade)
+  detail              EquipmentDetail    @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  equipment           Equipment          @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipmentCategory   EquipmentCategory? @relation(fields: [equipmentCategoryId], references: [id])
+  equipmentCategoryId String?
+
+  @@index([equipmentTagId, bookingDate])
+  @@index([equipmentId, bookingDate])
+  @@index([detailId])
+  @@index([status, expiresAt])
+  @@index([bookingDate, status])
 }
 
 model EquipmentTag {
@@ -151,22 +187,23 @@ model EquipmentTag {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  equipmentId String
-  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipmentId       String
+  equipment         Equipment          @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipmentBookings EquipmentBooking[]
 
   @@index([equipmentId])
   @@index([status])
 }
 
 model EquipmentSet {
-  id                  String             @id @default(uuid())
-  title               String             @unique
-  status              ActiveStatus       @default(active)
-  description         String?
-  mainImage           String
-  updatedAt           DateTime           @updatedAt
-  createdAt           DateTime           @default(now())
-  equipmentSetItems   EquipmentSetItem[]
+  id                String             @id @default(uuid())
+  title             String             @unique
+  status            ActiveStatus       @default(active)
+  description       String?
+  mainImage         String
+  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime           @default(now())
+  equipmentSetItems EquipmentSetItem[]
 
   @@index([status])
 }
@@ -213,7 +250,7 @@ model LabBooking {
   bookingDate  DateTime
   slot         TimeSlot
   status       LabStatus @default(pending_teacher)
-  reservedAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
   expiresAt    DateTime
 
   teacherId         String?
@@ -256,11 +293,14 @@ model BagEquipmentItem {
   equipmentId String
   equipment   Equipment @relation(fields: [equipmentId], references: [id])
 
+  borrowDate DateTime
+  returnDate DateTime
+
   isSelected Boolean
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([bagId, equipmentId])
+  @@unique([bagId, equipmentId, borrowDate, returnDate])
   @@index([equipmentId])
 }
 
@@ -307,16 +347,12 @@ model EquipmentDetail {
   id        String        @id @default(uuid())
   requestId String        @unique
   request   BorrowRequest @relation(fields: [requestId], references: [id])
-
   status EquipmentStatus @default(pending)
 
-  subjectId        String
-  teacherId        String
-  purpose          String    @db.Text
-  additionalItems  String?   @db.Text
-  borrowDate       DateTime
-  returnDate       DateTime
-  actualReturnDate DateTime?
+  subjectId       String
+  teacherId       String
+  purpose         String  @db.Text
+  additionalItems String? @db.Text
 
   // staff state
   approvedById String?
@@ -326,14 +362,14 @@ model EquipmentDetail {
   rejectedAt   DateTime?
 
   // comment
-  remark String? @db.Text
+  rejectReason String? @db.Text
 
   equipmentRequestItems EquipmentRequestItem[]
+  equipmentBookings     EquipmentBooking[]
 
   @@index([subjectId])
   @@index([teacherId])
   @@index([status])
-  @@index([returnDate, status])
 }
 
 model LabBookingDetail {
@@ -347,7 +383,7 @@ model LabBookingDetail {
   teacherId    String
   usageDetails String  @db.Text
   memberNames  String  @db.Text
-  remark       String? @db.Text
+  rejectReason String? @db.Text
 
   labBookings LabBooking[]
 

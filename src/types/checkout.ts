@@ -27,7 +27,9 @@ export const EqStatus = {
   PENDING: 'pending',
   APPROVED: 'approved',
   REJECTED: 'rejected',
+  EXPIRED: 'expired',
   PICKED_UP: 'picked_up',
+  OVERDUE: 'overDue',
   RETURNED: 'returned',
 } as const;
 
@@ -56,8 +58,6 @@ export interface equipmentItemDetail {
   teacherId: string;
   purpose: string;
   additionalItems: string | null;
-  borrowDate: string | Date;
-  returnDate: string | Date;
   actualReturnDate?: string | Date | null;
   approvedById?: string | null;
   approvedAt?: string | Date | null;
@@ -91,7 +91,6 @@ export interface LabBooking {
   bookingDate: string | Date;
   slot: LaboratorySortType; // 'morning' | 'afternoon'
   status: LabStatus;
-  reservedAt: string | Date;
   expiresAt: string | Date;
 
   // รองรับ null จากการ Query

@@ -13,7 +13,10 @@ import {
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { GetEquipmentsQueryDto } from './dto/EquipmentDto';
+import {
+  GetEquipmentAvailableQuery,
+  GetEquipmentsQueryDto,
+} from './dto/EquipmentDto';
 import {
   CreateEquipmentTagValue,
   EquipmentValue,
@@ -94,14 +97,112 @@ export class EquipmentService {
     return updated;
   }
 
+  async getConflictEquipment(
+    categoryId: string,
+    query: GetEquipmentAvailableQuery,
+  ) {
+    if (!categoryId || !query) return [];
+
+    const { bookingDate, returnDate } = query;
+
+    const conflict = await this.prisma.equipmentBooking.findMany({
+      where: {
+        equipment: {
+          category: {
+            mainCategoryId: categoryId,
+          },
+        },
+        status: {
+          in: ['approved', 'picked_up'],
+        },
+        bookingDate: {
+          lte: returnDate,
+        },
+        returnDate: {
+          gte: bookingDate,
+        },
+      },
+      select: {
+        equipmentTagId: true,
+      },
+    });
+
+    return conflict.map((c) => c.equipmentTagId);
+  }
+
+  async getEquipmentAvailable(
+    categoryId: string,
+    query: GetEquipmentAvailableQuery,
+  ) {
+    const busyTagIdsList = await this.getConflictEquipment(categoryId, query);
+    const busyTagIds = new Set(busyTagIdsList ?? []);
+
+    const data = await this.prisma.equipmentCategory.findUnique({
+      where: { id: categoryId },
+      select: {
+        id: true,
+        title: true,
+        mainImage: true,
+        equipmentSubCategories: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            equipment: {
+              where: { status: 'active' },
+              select: {
+                id: true,
+                title: true,
+                mainImage: true,
+                description: true,
+                status: true,
+                subCategoryId: true,
+                equipmentTags: true,
+                borrowedQty: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!data) return { category: null };
+
+    const subCategory = data.equipmentSubCategories.map((subCate) => {
+      const equipments = subCate.equipment.map((eq) => {
+        const availableQty = eq.equipmentTags.filter(
+          (tag) => tag.status === 'available' && !busyTagIds.has(tag.id),
+        ).length;
+
+        return {
+          ...eq,
+          totalStock: eq.equipmentTags.length,
+          borrowedQty: eq.borrowedQty,
+          availableQty,
+          isAvailable: availableQty > 0,
+        };
+      });
+
+      return {
+        ...subCate,
+        equipment: equipments,
+      };
+    });
+
+    return {
+      category: {
+        ...data,
+        equipmentSubCategories: subCategory,
+      },
+    };
+  }
+
   async getEquipmentTag(equipmentId: string): Promise<EquipmentTag[]> {
     const cacheKey = `equipment:tag:${equipmentId}`;
 
     const cacheData = await this.redis.get<EquipmentTag[]>(cacheKey);
 
     if (cacheData) {
-      console.log('cacheData');
-
       return cacheData;
     }
 

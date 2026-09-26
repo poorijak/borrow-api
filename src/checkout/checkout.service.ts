@@ -75,13 +75,76 @@ export class CheckoutService {
       (item) => item.itemCount > 0,
     );
 
+    const selectedEquipment = userBag.equipmentItems.filter(
+      (item) => item.isSelected && item.itemCount > 0,
+    );
+
+    const createEquipmentRequestItem: {
+      equipmentId: string;
+      quantity: number;
+    }[] = [];
+
+    selectedEquipment.map((eq) => {
+      createEquipmentRequestItem.push({
+        equipmentId: eq.equipmentId,
+        quantity: eq.itemCount,
+      });
+    });
+
+    const bookingToCreate: {
+      equipmentId: string;
+      equipmentTagId: string;
+      bookingDate: Date;
+      returnDate: Date;
+      expiresAt: Date;
+    }[] = [];
+
+    const usedTag = new Set<string>();
+
+    for (const item of selectedEquipment) {
+      const availableTag = await tx.equipmentTag.findMany({
+        where: {
+          equipmentId: item.equipmentId,
+          status: 'available',
+          equipmentBookings: {
+            none: {
+              status: { in: ['approved', 'picked_up'] },
+              bookingDate: { lte: item.returnDate },
+              returnDate: { gte: item.borrowDate },
+            },
+          },
+        },
+      });
+
+      const freeTags = availableTag.filter((t) => !usedTag.has(t.id));
+
+      if (freeTags.length < item.itemCount) {
+        throw new BadRequestException(
+          `อุปกรณ์บางรายการมีจำนวนไม่เพียงพอในช่วงวันที่เลือก`,
+        );
+      }
+
+      const assigned = freeTags.slice(0, item.itemCount);
+
+      for (const tag of assigned) {
+        usedTag.add(tag.id);
+        bookingToCreate.push({
+          equipmentId: item.equipmentId,
+          equipmentTagId: tag.id,
+          bookingDate: item.borrowDate,
+          returnDate: item.returnDate,
+          expiresAt: expiresDate,
+        });
+      }
+    }
+
     return await tx.borrowRequest.create({
       data: {
         userId: userId,
         fullName: userInfo.fullName,
         email: userInfo.email,
         studentId: userInfo.studentId,
-        phone: userInfo.studentId,
+        phone: userInfo.phone,
         educationLevel: userInfo.educationLevel,
         idCardImage: userInfo.idCardImageKey,
         ...(userBag.equipmentItems.length > 0 &&
@@ -93,19 +156,15 @@ export class CheckoutService {
                 teacherId: equipment?.teacherId,
                 purpose: equipment?.purpose,
                 additionalItems: equipment?.additionalItems,
-                borrowDate: new Date(equipment?.borrowRange.from),
-                returnDate: new Date(equipment.borrowRange.to),
+
                 equipmentRequestItems: {
                   createMany: {
-                    data: userBag.equipmentItems
-                      .filter(
-                        (item) =>
-                          item.isSelected === true && item.itemCount > 0,
-                      )
-                      .map((item) => ({
-                        equipmentId: item.equipmentId,
-                        quantity: item.itemCount,
-                      })),
+                    data: createEquipmentRequestItem,
+                  },
+                },
+                equipmentBookings: {
+                  createMany: {
+                    data: bookingToCreate,
                   },
                 },
               },

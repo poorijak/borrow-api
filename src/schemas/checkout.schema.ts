@@ -21,13 +21,6 @@ const step2EquipmentSchema = z.object({
   teacherId: z.string().min(1, 'กรุณาเลือกอาจารย์'),
   purpose: z.string().min(5, 'กรุณาระบุวัตถุประสงค์'),
   additionalItems: z.string().optional(),
-  borrowRange: z.object(
-    {
-      from: z.coerce.date(),
-      to: z.coerce.date(),
-    },
-    { required_error: 'กรุณาเลือกวันที่ยืม-คืน' },
-  ),
 });
 
 const step3LabSchema = z.object({

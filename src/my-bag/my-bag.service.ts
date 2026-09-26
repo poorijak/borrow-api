@@ -47,7 +47,7 @@ export class MyBagService {
   }
 
   async addtoBag(data: AddToBagDto) {
-    const { userId, labId, equipmentId, date, slot } = data;
+    const { userId, labId, equipmentId, startDate, endDate, slot } = data;
     const user = await this.userService.findOne({ id: userId });
 
     if (!user) {
@@ -56,11 +56,19 @@ export class MyBagService {
     const myBag = await this.getMyBag(user.id);
 
     if (equipmentId) {
-      await this.upsertEquipmentItem(myBag!.id, equipmentId);
+      if (!startDate || !endDate) {
+        throw new BadRequestException('กรุณาระบุวันที่เริ่มใช้งานกับวันที่คืน');
+      }
+      await this.upsertEquipmentItem(
+        myBag!.id,
+        equipmentId,
+        startDate,
+        endDate,
+      );
     }
 
     if (labId) {
-      if (!slot || !date) {
+      if (!slot || !startDate) {
         throw new BadRequestException(
           'กรุณาระบุวันที่และช่วงเวลาสำหรับจองห้องแล็บ',
         );
@@ -78,13 +86,17 @@ export class MyBagService {
       }
 
       try {
-        const conflic = await this.labService.checkBusyLab(labId, date, slot);
+        const conflic = await this.labService.checkBusyLab(
+          labId,
+          startDate,
+          slot,
+        );
 
         if (conflic) {
           throw new BadRequestException('ห้องปฏิบัติการนี้ถูกจองไปแล้ว');
         }
 
-        const utcDate = new Date(date);
+        const utcDate = new Date(startDate);
         utcDate.setUTCHours(0, 0, 0, 0);
 
         await this.upsertLabItem(myBag!.id, labId, utcDate, slot);
@@ -208,7 +220,12 @@ export class MyBagService {
     };
   }
 
-  async upsertEquipmentItem(bagId: string, equipmentId: string) {
+  async upsertEquipmentItem(
+    bagId: string,
+    equipmentId: string,
+    borrowDate: Date,
+    returnDate: Date,
+  ) {
     const totalStock = await this.equipmentService.getTotalStock(equipmentId);
 
     const currentItem = await this.prisma.bagEquipmentItem.findFirst({
@@ -229,9 +246,11 @@ export class MyBagService {
 
     return await this.prisma.bagEquipmentItem.upsert({
       where: {
-        bagId_equipmentId: {
+        bagId_equipmentId_borrowDate_returnDate: {
           bagId,
           equipmentId,
+          borrowDate,
+          returnDate,
         },
       },
       update: { itemCount: { increment: 1 } },
@@ -239,6 +258,8 @@ export class MyBagService {
         equipmentId,
         bagId,
         isSelected: false,
+        borrowDate,
+        returnDate,
         itemCount: 1,
       },
     });

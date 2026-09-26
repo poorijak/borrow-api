@@ -22,7 +22,10 @@ import {
   type UpdateEquipmentTagStatusValue,
 } from '@/schemas';
 import { EquipmentResponse } from '@/types';
-import { GetEquipmentsQueryDto } from './dto/EquipmentDto';
+import {
+  GetEquipmentAvailableQuery,
+  GetEquipmentsQueryDto,
+} from './dto/EquipmentDto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';
@@ -78,6 +81,15 @@ export class EquipmentController {
     return this.equipmentService.getEquipmentByCategoryId({
       id,
     });
+  }
+
+  @Get(':categoryId/available')
+  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  async findEquipmentAvalible(
+    @Param('categoryId') categoryId: string,
+    @Query() query: GetEquipmentAvailableQuery,
+  ) {
+    return this.equipmentService.getEquipmentAvailable(categoryId, query);
   }
 
   @Post('/equipmentTag')

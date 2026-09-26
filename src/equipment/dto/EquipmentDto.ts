@@ -1,5 +1,12 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsDate,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import type { QuerySortType, ActiveStatus } from '@/types';
 
 export class GetEquipmentsQueryDto {
@@ -44,4 +51,14 @@ export class GetEquipmentsQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+}
+
+export class GetEquipmentAvailableQuery {
+  @Type(() => Date)
+  @IsDate()
+  bookingDate: Date;
+
+  @Type(() => Date)
+  @IsDate()
+  returnDate: Date;
 }

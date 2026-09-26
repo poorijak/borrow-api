@@ -91,8 +91,6 @@ export class ApprovalService {
             purpose: true,
             teacherId: true,
             additionalItems: true,
-            borrowDate: true,
-            returnDate: true,
             status: true,
             equipmentRequestItems: {
               select: {
@@ -141,8 +139,6 @@ export class ApprovalService {
         ? {
             ...equipmentDetail,
             subjectDetail: await getSubjectLabel(equipmentDetail.subjectId),
-            borrowDate: formatDateThaiFull(equipmentDetail?.borrowDate),
-            returnDate: formatDateThaiFull(equipmentDetail?.returnDate),
           }
         : null,
       labDetail: labDetail
@@ -192,7 +188,7 @@ export class ApprovalService {
         if ((status as string) === 'rejected') {
           updateData.rejectedAt = new Date();
           updateData.rejectedById = currentUser.userId;
-          updateData.remark = request.remark;
+          updateData.rejectReason = remark;
         }
 
         await tx.equipmentDetail.update({
@@ -222,7 +218,7 @@ export class ApprovalService {
           data: {
             status:
               (status as string) === 'approved' ? 'pending_staff' : 'rejected',
-            remark: (status as string) === 'rejected' ? remark : null,
+            rejectReason: (status as string) === 'rejected' ? remark : null,
             labBookings: {
               updateMany: {
                 where: {},

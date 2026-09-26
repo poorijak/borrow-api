@@ -17,7 +17,12 @@ export class AddToBagDto {
   @IsOptional()
   @Type(() => Date)
   @IsDate()
-  date?: Date;
+  startDate?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  endDate?: Date;
 
   @IsOptional()
   @IsIn(['morning', 'afternoon'])

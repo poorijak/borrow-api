@@ -65,7 +65,7 @@ export class LaboratoryService {
     return result;
   }
 
-  async availableLabs(bookingDate?: Date, slot?: TimeSlot) {
+  async getConflictLabs(bookingDate?: Date, slot?: TimeSlot) {
     if (!bookingDate || !slot) return;
 
     const conflic = await this.prisma.labBooking.findMany({
@@ -119,9 +119,9 @@ export class LaboratoryService {
   async getLaboratoryWithAvailable(query: GetLabAvailableQueryDto) {
     const { bookingDate, slot } = query;
 
-    const booking = await this.availableLabs(bookingDate, slot);
+    const busyLabs = await this.getConflictLabs(bookingDate, slot);
 
-    const busyLabIds = new Set(booking?.map((b) => b.laboratoryId));
+    const busyLabIds = new Set(busyLabs?.map((b) => b.laboratoryId));
 
     const labs = await this.prisma.laboratory.findMany({
       select: {
