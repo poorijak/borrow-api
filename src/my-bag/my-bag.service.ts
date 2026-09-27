@@ -151,6 +151,8 @@ export class MyBagService {
             bagId: true,
             equipmentId: true,
             isSelected: true,
+            borrowDate: true,
+            returnDate: true,
             equipment: {
               select: {
                 id: true,
@@ -204,6 +206,8 @@ export class MyBagService {
         );
         return {
           ...item,
+          borrowDate: formatDateToYYYYMMDD(item.borrowDate),
+          returnDate: formatDateToYYYYMMDD(item.returnDate),
           equipment: {
             ...item.equipment,
             totalStock,

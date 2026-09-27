@@ -67,18 +67,17 @@ export class CheckoutService {
     const equipment = data.equipment;
     const lab = data.lab;
 
+    // expired Date
     const now = new Date();
     const expiresDate = new Date(now);
     expiresDate.setDate(expiresDate.getDate() + 2);
 
-    const hasSelectedEquipment = userBag.equipmentItems.some(
-      (item) => item.itemCount > 0,
-    );
-
+    // is Selcted
     const selectedEquipment = userBag.equipmentItems.filter(
       (item) => item.isSelected && item.itemCount > 0,
     );
 
+    // create Equpment Request Item etc. equipment id  , quantity
     const createEquipmentRequestItem: {
       equipmentId: string;
       quantity: number;
@@ -91,6 +90,8 @@ export class CheckoutService {
       });
     });
 
+    // create equipmentBooking and assign Equipment Tag
+
     const bookingToCreate: {
       equipmentId: string;
       equipmentTagId: string;
@@ -99,6 +100,7 @@ export class CheckoutService {
       expiresAt: Date;
     }[] = [];
 
+    // กันเรื่องยื่มอุปกรณ์เดียวกันแต่คนละวัน แต่วันซ้อนกัน
     const usedTag = new Set<string>();
 
     for (const item of selectedEquipment) {
@@ -148,7 +150,7 @@ export class CheckoutService {
         educationLevel: userInfo.educationLevel,
         idCardImage: userInfo.idCardImageKey,
         ...(userBag.equipmentItems.length > 0 &&
-          hasSelectedEquipment &&
+          selectedEquipment &&
           equipment && {
             equipmentDetail: {
               create: {

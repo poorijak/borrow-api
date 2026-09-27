@@ -25,6 +25,8 @@ export interface BagEquipmentItem {
   bagId: string;
   equipmentId: string;
   isSelected: boolean;
+  borrowDate: string;
+  returnDate: string;
   equipment: EquipmentInBag;
 }
 
