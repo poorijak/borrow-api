@@ -28,7 +28,9 @@ export class MyBagService {
     const bag = await this.prisma.borrowBag.findFirst({
       where: { userId },
       include: {
-        equipmentItems: { include: { equipment: true } },
+        equipmentItems: {
+          include: { equipment: true },
+        },
         labItems: { include: { laboratory: true } },
       },
     });
@@ -145,6 +147,7 @@ export class MyBagService {
       },
       include: {
         equipmentItems: {
+          orderBy: { createdAt: 'asc' },
           select: {
             id: true,
             itemCount: true,
@@ -164,6 +167,7 @@ export class MyBagService {
           },
         },
         labItems: {
+          orderBy: { createdAt: 'asc' },
           select: {
             id: true,
             bagId: true,
