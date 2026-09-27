@@ -24,12 +24,13 @@ enum UserRole {
 }
 
 enum RequestStatus {
-  pending
-  processing
+  pending_teacher
+  pending_staff
   approved
+  in_progress
+  completed
   rejected
   partially_approved
-  completed
   canceled
 }
 
@@ -44,7 +45,8 @@ enum LabStatus {
 }
 
 enum EquipmentStatus {
-  pending
+  pending_teacher
+  pending_staff
   approved
   rejected
   expired
@@ -153,17 +155,9 @@ model EquipmentBooking {
   detailId       String
   bookingDate    DateTime
   returnDate     DateTime
-  status         EquipmentStatus @default(pending)
+  status         EquipmentStatus @default(pending_teacher)
   createdAt      DateTime        @default(now())
   expiresAt      DateTime
-
-  teacherId         String?
-  teacherApprovedAt DateTime?
-  teacherRejectedAt DateTime?
-
-  staffId         String?
-  staffApprovedAt DateTime?
-  staffRejectedAt DateTime?
 
   equipmentTag        EquipmentTag       @relation(fields: [equipmentTagId], references: [id], onDelete: Cascade)
   detail              EquipmentDetail    @relation(fields: [detailId], references: [id], onDelete: Cascade)
@@ -253,14 +247,6 @@ model LabBooking {
   createdAt    DateTime  @default(now())
   expiresAt    DateTime
 
-  teacherId         String?
-  teacherApprovedAt DateTime?
-  teacherRejectedAt DateTime?
-
-  staffId         String?
-  staffApprovedAt DateTime?
-  staffRejectedAt DateTime?
-
   detail LabBookingDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id])
@@ -332,7 +318,7 @@ model BorrowRequest {
   email          String
   educationLevel String
   idCardImage    String
-  status         RequestStatus @default(pending)
+  status         RequestStatus @default(pending_teacher)
 
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -344,22 +330,22 @@ model BorrowRequest {
 }
 
 model EquipmentDetail {
-  id        String        @id @default(uuid())
-  requestId String        @unique
-  request   BorrowRequest @relation(fields: [requestId], references: [id])
-  status EquipmentStatus @default(pending)
+  id        String          @id @default(uuid())
+  requestId String          @unique
+  request   BorrowRequest   @relation(fields: [requestId], references: [id])
+  status    EquipmentStatus @default(pending_teacher)
 
   subjectId       String
   teacherId       String
   purpose         String  @db.Text
   additionalItems String? @db.Text
 
-  // staff state
-  approvedById String?
-  approvedAt   DateTime?
+  teacherApprovedAt DateTime?
+  teacherRejectedAt DateTime?
 
-  rejectedById String?
-  rejectedAt   DateTime?
+  staffId         String?
+  staffApprovedAt DateTime?
+  staffRejectedAt DateTime?
 
   // comment
   rejectReason String? @db.Text
@@ -384,6 +370,13 @@ model LabBookingDetail {
   usageDetails String  @db.Text
   memberNames  String  @db.Text
   rejectReason String? @db.Text
+
+  teacherApprovedAt DateTime?
+  teacherRejectedAt DateTime?
+
+  staffId         String?
+  staffApprovedAt DateTime?
+  staffRejectedAt DateTime?
 
   labBookings LabBooking[]
 

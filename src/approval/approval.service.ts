@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, RequestStatus } from '@prisma/client';
+import { RequestStatus } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { formatDateThaiFull } from 'src/common/libs/formater/format.date';
 import { UserService } from 'src/user/user.service';
@@ -98,6 +98,12 @@ export class ApprovalService {
                 equipment: true,
               },
             },
+            equipmentBookings: {
+              select: {
+                bookingDate: true,
+                returnDate: true,
+              },
+            },
           },
         })
       : null;
@@ -138,6 +144,16 @@ export class ApprovalService {
       equipmentDetail: equipmentDetail
         ? {
             ...equipmentDetail,
+            borrowDate: equipmentDetail.equipmentBookings[0]
+              ? formatDateThaiFull(
+                  equipmentDetail.equipmentBookings[0].bookingDate,
+                )
+              : '',
+            returnDate: equipmentDetail.equipmentBookings[0]
+              ? formatDateThaiFull(
+                  equipmentDetail.equipmentBookings[0].returnDate,
+                )
+              : '',
             subjectDetail: await getSubjectLabel(equipmentDetail.subjectId),
           }
         : null,
@@ -163,6 +179,9 @@ export class ApprovalService {
       secret: process.env.JWT_APPROVAL_SECRET,
     });
 
+    const isApprove = (status as string) === 'approved';
+    const newStatus = isApprove ? 'pending_staff' : 'rejected';
+
     const { requestId } = payload;
 
     return await this.prisma.$transaction(async (tx) => {
@@ -183,20 +202,26 @@ export class ApprovalService {
           throw new ForbiddenException('คุณไม่มีสิทธิ์จัดการคำขอนี้');
         }
 
-        const updateData: Prisma.EquipmentDetailUpdateInput = { status };
-
-        if ((status as string) === 'rejected') {
-          updateData.rejectedAt = new Date();
-          updateData.rejectedById = currentUser.userId;
-          updateData.rejectReason = remark;
-        }
-
         await tx.equipmentDetail.update({
           where: { requestId },
-          data: updateData,
+          data: {
+            status: newStatus,
+            teacherId: request.teacherId,
+            teacherApprovedAt: isApprove ? new Date() : null,
+            teacherRejectedAt: !isApprove ? new Date() : null,
+            rejectReason: !isApprove ? remark : null,
+            equipmentBookings: {
+              updateMany: {
+                where: {},
+                data: {
+                  status: newStatus,
+                },
+              },
+            },
+          },
         });
       } else {
-        const request = await this.prisma.equipmentDetail.findUnique({
+        const request = await this.prisma.labBookingDetail.findUnique({
           where: { requestId },
         });
 
@@ -216,17 +241,15 @@ export class ApprovalService {
             requestId,
           },
           data: {
-            status:
-              (status as string) === 'approved' ? 'pending_staff' : 'rejected',
-            rejectReason: (status as string) === 'rejected' ? remark : null,
+            status: newStatus,
+            rejectReason: !isApprove ? remark : null,
+            teacherApprovedAt: isApprove ? new Date() : null,
+            teacherRejectedAt: !isApprove ? new Date() : null,
             labBookings: {
               updateMany: {
                 where: {},
                 data: {
-                  status:
-                    (status as string) === 'approved'
-                      ? 'pending_staff'
-                      : 'rejected',
+                  status: newStatus,
                 },
               },
             },
@@ -250,15 +273,34 @@ export class ApprovalService {
 
       let newParentStatus: RequestStatus;
 
-      const eqStatus = request.equipmentDetail?.status ?? 'approved';
-      const labStatus = request.labBookingDetails?.status ?? 'approved';
+      const activeStatus: string[] = [];
 
-      if (eqStatus === 'rejected' && labStatus === 'rejected') {
+      if (request.labBookingDetails) {
+        activeStatus.push(request.labBookingDetails.status);
+      }
+
+      if (request.equipmentDetail) {
+        activeStatus.push(request.equipmentDetail.status);
+      }
+
+      const allReject = activeStatus.every((s) => s === 'rejected');
+      const allPendingStaff = activeStatus.every((s) => s === 'pending_staff');
+      const hasPendingStaff = activeStatus.some((s) => s === 'pending_staff');
+      const hasReject = activeStatus.some((s) => s === 'rejected');
+      const hasPendingTeacher = activeStatus.some(
+        (s) => s === 'pending_teacher',
+      );
+
+      if (allReject) {
         newParentStatus = RequestStatus.rejected;
-      } else if (eqStatus === 'approved' && labStatus === 'approved') {
-        newParentStatus = RequestStatus.approved;
-      } else {
+      } else if (hasPendingStaff && hasReject) {
         newParentStatus = RequestStatus.partially_approved;
+      } else if (allPendingStaff) {
+        newParentStatus = RequestStatus.pending_staff;
+      } else if (hasPendingTeacher) {
+        newParentStatus = RequestStatus.pending_teacher;
+      } else {
+        newParentStatus = RequestStatus.pending_staff;
       }
 
       return await tx.borrowRequest.update({

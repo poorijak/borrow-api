@@ -139,29 +139,18 @@ export class RequestService {
     if (status) {
       const statusConditions: Prisma.BorrowRequestWhereInput[] = [];
 
-      // Special Case: pending -> equipmentDetail only
-      if (status === 'pending') {
-        statusConditions.push({
-          equipmentDetail: { status: 'pending' as EquipmentStatus },
-        });
-      } else {
-        // Dynamic Case
-        const isEqStatus = Object.values(EquipmentStatus).includes(
-          status as any,
-        );
-        const isLabStatus = Object.values(LabStatus).includes(status as any);
+      const isEqStatus = Object.values(EquipmentStatus).includes(status as any);
+      const isLabStatus = Object.values(LabStatus).includes(status as any);
 
-        if (isEqStatus) {
-          statusConditions.push({
-            equipmentDetail: { status: status as EquipmentStatus },
-          });
-        }
-        if (isLabStatus) {
-          statusConditions.push({
-            labBookingDetails: { status: status as LabStatus },
-            equipmentDetail: null, // Ensure it's treated as a lab request (align with mapper priority)
-          });
-        }
+      if (isEqStatus) {
+        statusConditions.push({
+          equipmentDetail: { status: status as EquipmentStatus },
+        });
+      }
+      if (isLabStatus) {
+        statusConditions.push({
+          labBookingDetails: { status: status as LabStatus },
+        });
       }
 
       if (statusConditions.length > 0) {

@@ -1,4 +1,4 @@
-import { Equipment, EquipmentItem } from './equipment';
+import { EquipmentItem } from './equipment';
 import { Laboratory } from './laboratory';
 import { LaboratorySortType } from './params';
 
@@ -14,17 +14,19 @@ export const LabStatus = {
 } as const;
 
 export const ReqStatus = {
-  PENDING: 'pending',
-  PROCESSING: 'processing',
+  PENDING_TEACHER: 'pending_teacher',
+  PENDING_STAFF: 'pending_staff',
   APPROVED: 'approved',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
   REJECTED: 'rejected',
   PARTIALLY_APPROVED: 'partially_approved',
-  COMPLETED: 'completed',
   CANCELED: 'canceled',
 } as const;
 
 export const EqStatus = {
-  PENDING: 'pending',
+  PENDING_TEACHER: 'pending_teacher',
+  PENDING_STAFF: 'pending_staff',
   APPROVED: 'approved',
   REJECTED: 'rejected',
   EXPIRED: 'expired',
@@ -59,11 +61,12 @@ export interface equipmentItemDetail {
   purpose: string;
   additionalItems: string | null;
   actualReturnDate?: string | Date | null;
-  approvedById?: string | null;
-  approvedAt?: string | Date | null;
-  rejectedById?: string | null;
-  rejectedAt?: string | Date | null;
-  remark?: string | null;
+  teacherApprovedAt?: string | Date | null;
+  teacherRejectedAt?: string | Date | null;
+  staffId?: string | null;
+  staffApprovedAt?: string | Date | null;
+  staffRejectedAt?: string | Date | null;
+  rejectReason?: string | null;
   equipmentRequestItems: EquipmentRequestItem[];
 }
 
@@ -81,6 +84,12 @@ export interface LabBookingDetail {
   teacherId: string;
   usageDetails: string;
   memberNames: string;
+  teacherApprovedAt?: string | Date | null;
+  teacherRejectedAt?: string | Date | null;
+  staffId?: string | null;
+  staffApprovedAt?: string | Date | null;
+  staffRejectedAt?: string | Date | null;
+  rejectReason?: string | null;
   labBookings: LabBooking[]; // ต้องเป็น Array ตาม Schema (1:N)
 }
 
@@ -92,15 +101,6 @@ export interface LabBooking {
   slot: LaboratorySortType; // 'morning' | 'afternoon'
   status: LabStatus;
   expiresAt: string | Date;
-
-  // รองรับ null จากการ Query
-  teacherId: string | null;
-  teacherApprovedAt: string | Date | null;
-  teacherRejectedAt: string | Date | null;
-
-  staffId: string | null;
-  staffApprovedAt: string | Date | null;
-  staffRejectedAt: string | Date | null;
 
   laboratory?: Laboratory; // สำหรับดึงชื่อห้องแล็บ
 }

@@ -135,6 +135,8 @@ export class MailService {
             : 0,
         });
 
+        console.log(approvalLink);
+
         const response = await this.resend.emails.send({
           from: this.from,
           to: email,
