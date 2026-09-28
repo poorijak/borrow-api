@@ -25,7 +25,14 @@ import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';
 import { Role } from 'src/admin/role.enum';
+import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  LaboratoryAdminEntity,
+  LaboratoryEntity,
+  LaboratoryResponse,
+} from './entities/laboratory.entity';
 
+@ApiTags('Laboratory')
 @Controller('laboratory')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
 @Roles(Role.ADMIN, Role.MODERATOR)
@@ -34,6 +41,22 @@ export class LaboratoryController {
 
   @Post()
   @Roles(Role.ADMIN)
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['name', 'labCode', 'imageKey'],
+      properties: {
+        name: { type: 'string', example: 'ห้องตัดต่อวิดีโอ 1' },
+        labCode: { type: 'string', example: 'LAB-401' },
+        imageKey: { type: 'string', example: 'uploads/labs/lab401.jpg' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    type: LaboratoryAdminEntity,
+    description: 'Laboratory created',
+  })
   create(@Body(new ZodValidationPipe(laboratorySchema)) body: LaboratoryValue) {
     return this.laboratoryService.create({
       name: body.name,
@@ -46,23 +69,59 @@ export class LaboratoryController {
 
   @Get()
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  @ApiResponse({
+    status: 200,
+    type: [LaboratoryEntity],
+    description: 'Get all laboratories',
+  })
   getLabs() {
     return this.laboratoryService.getLaboratory();
   }
 
   @Get('available')
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  @ApiResponse({
+    status: 200,
+    type: [LaboratoryEntity],
+    description: 'Get available laboratories by date and slot',
+  })
   getLabAvailable(@Query() query: GetLabAvailableQueryDto) {
     return this.laboratoryService.getLaboratoryWithAvailable(query);
   }
 
   @Get('admin')
+  @ApiResponse({
+    status: 200,
+    type: LaboratoryResponse,
+    description: 'Get paginated laboratories for admin',
+  })
   findAll(@Query() query: GetLaboratoryQueryDto) {
     return this.laboratoryService.getPaginatedLab(query);
   }
 
   @Patch(':id')
   @Roles(Role.ADMIN)
+  @ApiParam({ name: 'id', type: String, description: 'Laboratory ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', example: 'ห้องตัดต่อวิดีโอ 1 (แก้ไข)' },
+        labCode: { type: 'string', example: 'LAB-401' },
+        imageKey: { type: 'string', example: 'uploads/labs/lab401.jpg' },
+        status: {
+          type: 'string',
+          enum: ['active', 'inactive'],
+          example: 'active',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    type: LaboratoryAdminEntity,
+    description: 'Laboratory updated',
+  })
   update(
     @Body(new ZodValidationPipe(laboratorySchema)) body: LaboratoryValue,
     @Param('id') id: string,
@@ -77,6 +136,21 @@ export class LaboratoryController {
 
   @Patch(':id/status')
   @Roles(Role.ADMIN)
+  @ApiParam({ name: 'id', type: String, description: 'Laboratory ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['status'],
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['active', 'inactive'],
+          example: 'active',
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Laboratory status updated' })
   updateStatus(
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateStatusSchema)) body: UpdateStatusSchema,
@@ -86,6 +160,8 @@ export class LaboratoryController {
 
   @Delete(':id')
   @Roles(Role.ADMIN)
+  @ApiParam({ name: 'id', type: String, description: 'Laboratory ID' })
+  @ApiResponse({ status: 200, description: 'Laboratory deleted' })
   delete(@Param('id') id: string) {
     return this.laboratoryService.delete(id);
   }

@@ -19,7 +19,14 @@ import { Roles } from 'src/common/decorators/role.decorator';
 import { Role } from 'src/admin/role.enum';
 import { ZodValidationPipe } from 'src/common/pipe/zod-validator';
 import { updateUserRole } from '@/schemas';
+import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  BaseUserEntity,
+  StaffResponse,
+  UserResponse,
+} from './entities/user.entity';
 
+@ApiTags('User')
 @Controller('user')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
 export class UserController {
@@ -27,23 +34,54 @@ export class UserController {
 
   @Get('/student')
   @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiResponse({
+    status: 200,
+    type: UserResponse,
+    description: 'Get paginated students list',
+  })
   findStudents(@Query() query: GetStudentQueryDto) {
     return this.userService.getPaginatedStudent(query);
   }
+
   @Get('/staff')
   @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiResponse({
+    status: 200,
+    type: StaffResponse,
+    description: 'Get paginated staffs list',
+  })
   findStaffs(@Query() query: GetStaffQueryDto) {
     return this.userService.getPaginatedStaff(query);
   }
 
   @Get('/instrutor')
   @Roles(Role.ADMIN, Role.MODERATOR, Role.STUDENT, Role.INSTRUCTOR)
+  @ApiResponse({
+    status: 200,
+    type: [BaseUserEntity],
+    description: 'Get all instructors',
+  })
   findInStrutors() {
     return this.userService.findInstrutorMany();
   }
 
   @Patch(':id')
   @Roles(Role.ADMIN)
+  @ApiParam({ name: 'id', type: String, description: 'User ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['role'],
+      properties: {
+        role: {
+          type: 'string',
+          enum: ['administrater', 'moderater', 'student', 'instructor'],
+          example: 'instructor',
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'User role updated' })
   updateUserRole(
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateUserRole)) body: UpdateUserRoleDto,

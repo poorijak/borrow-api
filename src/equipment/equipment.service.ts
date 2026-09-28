@@ -185,7 +185,7 @@ export class EquipmentService {
 
       return {
         ...subCate,
-        equipment: equipments,
+        equipments: equipments,
       };
     });
 

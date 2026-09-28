@@ -53,6 +53,6 @@ export interface CategoryDetailResponse {
     id: string;
     title: string;
     mainImage: string | null;
-    subCategory: SubCategoryWithEquipment[];
+    equipmentSubCategories: SubCategoryWithEquipment[];
   } | null;
 }

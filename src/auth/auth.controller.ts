@@ -16,6 +16,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { UserService } from 'src/user/user.service';
 import { googleUser } from './types/auth';
 import { AuthUser } from '@/types';
+import { ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { BaseUserEntity } from 'src/user/entities/user.entity';
 
 type GoogleRequest = ExpressRequest & {
   user: googleUser;
@@ -25,6 +27,7 @@ type ValidateUser = ExpressRequest & {
   user: AuthUser;
 };
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -70,6 +73,16 @@ export class AuthController {
   }
 
   @Post('exchange')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['code'],
+      properties: {
+        code: { type: 'string', example: 'one-time-auth-code-123' },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Exchange one-time code for token' })
   exchange(@Body('code') code: string) {
     if (!code) {
       throw new UnauthorizedException('Code is required');
@@ -79,6 +92,11 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard('jwt'))
+  @ApiResponse({
+    status: 200,
+    type: BaseUserEntity,
+    description: 'Get current logged-in user profile',
+  })
   getMe(@Req() req: ValidateUser) {
     return this.userService.findOne({
       id: req.user.userId,
@@ -86,6 +104,7 @@ export class AuthController {
   }
 
   @Get('refresh')
+  @ApiResponse({ status: 200, description: 'Refresh access token from cookie' })
   async refreshToken(
     @Req() req: ExpressRequest,
     @Res({ passthrough: true }) res: Response,
@@ -109,6 +128,7 @@ export class AuthController {
   }
 
   @Post('signout')
+  @ApiResponse({ status: 200, description: 'Sign out and clear cookies' })
   signout(@Res({ passthrough: true }) res: Response) {
     const options = this.authService.getCookieOptions('access');
 
