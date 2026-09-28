@@ -75,14 +75,6 @@ export class EquipmentController {
     return this.equipmentService.getEquipmentTag(id);
   }
 
-  @Get(':categoryId')
-  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
-  async findByCategoryId(@Param('categoryId') id: string) {
-    return this.equipmentService.getEquipmentByCategoryId({
-      id,
-    });
-  }
-
   @Get(':categoryId/available')
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
   async findEquipmentAvalible(
@@ -90,6 +82,14 @@ export class EquipmentController {
     @Query() query: GetEquipmentAvailableQuery,
   ) {
     return this.equipmentService.getEquipmentAvailable(categoryId, query);
+  }
+
+  @Get(':categoryId')
+  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  async findByCategoryId(@Param('categoryId') id: string) {
+    return this.equipmentService.getEquipmentByCategoryId({
+      id,
+    });
   }
 
   @Post('/equipmentTag')

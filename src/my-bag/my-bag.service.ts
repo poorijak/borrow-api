@@ -324,18 +324,20 @@ export class MyBagService {
       }
     }
 
-    if (action === 'dec' && existingItem.itemCount === 1) {
-      await this.deleteBagItem(equipmentItemId, 'equipment');
-    } else {
-      await this.prisma.bagEquipmentItem.update({
-        where: { id: existingItem.id },
-        data: {
-          itemCount: {
-            [action === 'inc' ? 'increment' : 'decrement']: 1,
-          },
-        },
-      });
+    if (action === 'dec') {
+      if (existingItem.itemCount <= 1) {
+        throw new BadRequestException('จำนวนอุปกรณ์ในกระเป๋าต้องไม่น้อยกว่า 1');
+      }
     }
+
+    await this.prisma.bagEquipmentItem.update({
+      where: { id: existingItem.id },
+      data: {
+        itemCount: {
+          [action === 'inc' ? 'increment' : 'decrement']: 1,
+        },
+      },
+    });
 
     const updatedBag = await this.syncBagTotals(existingItem.bagId);
 
@@ -352,19 +354,23 @@ export class MyBagService {
     if (type === 'lab') {
       const labItem = await this.prisma.bagLabItem.delete({
         where: { id: itemId },
-        include: { borrowBag: { select: { userId: true } } },
+        include: { borrowBag: { select: { userId: true, id: true } } },
       });
-      if (labItem.borrowBag)
+      if (labItem.borrowBag) {
+        await this.syncBagTotals(labItem.borrowBag.id);
         this.bagGateway.notifyBagUpdated(labItem.borrowBag.userId);
+      }
       return labItem;
     }
 
     const equipmentItem = await this.prisma.bagEquipmentItem.delete({
       where: { id: itemId },
-      include: { bag: { select: { userId: true } } },
+      include: { bag: { select: { userId: true, id: true } } },
     });
-    if (equipmentItem.bag)
+    if (equipmentItem.bag) {
+      await this.syncBagTotals(equipmentItem.bag.id);
       this.bagGateway.notifyBagUpdated(equipmentItem.bag.userId);
+    }
     return equipmentItem;
   }
 

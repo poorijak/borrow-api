@@ -18,8 +18,6 @@ export type EquipmentTag = {
   id: string;
   tagCode: string;
   status: EquipmentTagStatus;
-  createdAt?: string | Date;
-  updatedAt?: string | Date;
   equipmentId?: string;
 };
 
@@ -48,4 +46,5 @@ export type EquipmentItemWithStock = EquipmentItem & {
   totalStock: number;
   borrowedQty: number;
   availableQty: number;
+  isAvailable?: boolean;
 };
