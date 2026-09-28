@@ -28,7 +28,7 @@ export class SubCategoryWithEquipment extends SubCategory {
   status: string;
 
   @ApiProperty({ type: [EquipmentItemEntity] })
-  equipments: EquipmentItemEntity[];
+  equipment: EquipmentItemEntity[];
 }
 
 export class CategoryMeta {
