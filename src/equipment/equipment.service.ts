@@ -460,25 +460,27 @@ export class EquipmentService {
 
     if (!data) return { category: null };
 
-    const subCategory = data.equipmentSubCategories.map((subCategory) => {
-      const equipments = subCategory.equipment.map((eq) => ({
-        ...eq,
-        totalStock: eq.equipmentTags.length,
-        borrowedQty: eq.borrowedQty,
-        availableQty: eq.equipmentTags.filter(
-          (tag) => tag.status === 'available',
-        ).length,
-      }));
-      return {
-        ...subCategory,
-        equipments,
-      };
-    });
+    const equipmentSubCategories = data.equipmentSubCategories.map(
+      (subCategory) => {
+        const equipments = subCategory.equipment.map((eq) => ({
+          ...eq,
+          totalStock: eq.equipmentTags.length,
+          borrowedQty: eq.borrowedQty,
+          availableQty: eq.equipmentTags.filter(
+            (tag) => tag.status === 'available',
+          ).length,
+        }));
+        return {
+          ...subCategory,
+          equipment: equipments,
+        };
+      },
+    );
 
     const result = {
       category: {
         ...data,
-        subCategory,
+        equipmentSubCategories,
       },
     };
 
