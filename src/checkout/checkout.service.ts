@@ -4,6 +4,7 @@ import type { BorrowValues } from '@/schemas';
 import { AuthUser } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { MailService } from 'src/mail/mail.service';
+import { RedisService } from '@/redis/redis.service';
 
 type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   include: {
@@ -17,6 +18,7 @@ export class CheckoutService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly redis: RedisService,
   ) {}
 
   async checkout(data: BorrowValues, currentUser: AuthUser) {
@@ -138,6 +140,31 @@ export class CheckoutService {
           expiresAt: expiresDate,
         });
       }
+    }
+
+    if (data.step1.usedUserProfile) {
+      await tx.userProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          fullName: userInfo.fullName,
+          email: userInfo.email,
+          studentId: userInfo.studentId,
+          phone: userInfo.phone,
+          educationLevel: userInfo.educationLevel,
+          idCardImage: userInfo.idCardImageKey,
+        },
+        update: {
+          fullName: userInfo.fullName,
+          email: userInfo.email,
+          studentId: userInfo.studentId,
+          phone: userInfo.phone,
+          educationLevel: userInfo.educationLevel,
+          idCardImage: userInfo.idCardImageKey,
+        },
+      });
+
+      await this.redis.delPattern('userProfile:*');
     }
 
     return await tx.borrowRequest.create({

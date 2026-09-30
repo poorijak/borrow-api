@@ -73,9 +73,10 @@ model User {
   borrowedQTY  Int      @default(0)
   overDueQTY   Int      @default(0)
 
-  role     UserRole    @default(student)
-  accounts Account[]
-  bags     BorrowBag[]
+  role        UserRole     @default(student)
+  accounts    Account[]
+  bags        BorrowBag[]
+  userProfile UserProfile?
 
   @@index([role])
 }
@@ -396,4 +397,21 @@ model EquipmentRequestItem {
   @@unique([detailId, equipmentId])
   @@index([detailId])
   @@index([equipmentId])
+}
+
+model UserProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName       String?
+  studentId      String?
+  phone          String?
+  educationLevel String?
+  idCardImage    String?
+  email          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

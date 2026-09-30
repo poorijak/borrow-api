@@ -23,8 +23,11 @@ import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   BaseUserEntity,
   StaffResponse,
+  UserProfileEntity,
   UserResponse,
 } from './entities/user.entity';
+import { GetUser } from '@/common/guards/getUser';
+import { type AuthUser } from '@/types';
 
 @ApiTags('User')
 @Controller('user')
@@ -41,6 +44,17 @@ export class UserController {
   })
   findStudents(@Query() query: GetStudentQueryDto) {
     return this.userService.getPaginatedStudent(query);
+  }
+
+  @Get('/userProfile')
+  @ApiResponse({
+    status: 200,
+    type: UserProfileEntity,
+    description: 'Get current user profile',
+    nullable: true,
+  })
+  findUserProfile(@GetUser() currentUser: AuthUser) {
+    return this.userService.getUserProfile(currentUser);
   }
 
   @Get('/staff')

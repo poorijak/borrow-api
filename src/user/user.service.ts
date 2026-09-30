@@ -7,10 +7,16 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { GetStaffQueryDto, GetStudentQueryDto } from './dto/UsersDto';
+import { AuthUser } from '@/types';
+import { RedisService } from '@/redis/redis.service';
+import { UserProfileEntity } from './entities/user.entity';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
 
   async create(data: Prisma.UserCreateInput) {
     const user = await this.prisma.user.create({
@@ -241,5 +247,27 @@ export class UserService {
     if (!user) return false;
 
     return user.role === 'administrater' || user.role === 'moderater';
+  }
+
+  async getUserProfile(currentUser: AuthUser) {
+    const { userId } = currentUser;
+    const cacheKey = `userProfile:${userId}`;
+
+    const cacheData = await this.redis.get<UserProfileEntity>(cacheKey);
+    if (cacheData) {
+      return cacheData;
+    }
+
+    const profile = await this.prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
+    if (profile) {
+      await this.redis.set(cacheKey, profile);
+    }
+
+    console.log(profile);
+
+    return profile;
   }
 }

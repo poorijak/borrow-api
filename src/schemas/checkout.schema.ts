@@ -6,6 +6,7 @@ const baseSchema = z.object({
   phone: z.string().min(10, 'เบอร์โทรศัพท์ต้องมี 10 หลัก'),
   email: z.string().email('รูปแบบ Email ไม่ถูกต้อง'),
   educationLevel: z.string().min(1, 'กรุณาเลือกระดับการศึกษา'),
+  usedUserProfile: z.boolean(),
 });
 
 const step1UserSchema = baseSchema.extend({
