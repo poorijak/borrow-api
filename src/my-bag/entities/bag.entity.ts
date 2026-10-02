@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class EquipmentInBagEntity {
   @ApiProperty({ example: 'eq-001' })
@@ -32,6 +32,77 @@ export class LaboratoryInBagEntity {
 
   @ApiProperty({ example: true })
   status: boolean;
+}
+
+export class EquipmentSetItemEquipmentEntity {
+  @ApiProperty({ example: 'eq-001' })
+  id: string;
+
+  @ApiProperty({ example: 'CANON EOS R5' })
+  title: string;
+
+  @ApiProperty({ example: 'CMM_image/Camera/Eos_r5.webp' })
+  mainImage: string;
+}
+
+export class EquipmentSetItemInBagEntity {
+  @ApiProperty({ example: 'set-item-001' })
+  id: string;
+
+  @ApiProperty({ example: 1 })
+  quantity: number;
+
+  @ApiProperty({ type: EquipmentSetItemEquipmentEntity })
+  equipment: EquipmentSetItemEquipmentEntity;
+}
+
+export class EquipmentSetInBagEntity {
+  @ApiProperty({ example: 'set-001' })
+  id: string;
+
+  @ApiProperty({ example: 'เซ็ตถ่ายภาพ Portrait มืออาชีพ' })
+  title: string;
+
+  @ApiPropertyOptional({ example: 'ชุดอุปกรณ์ถ่ายภาพบุคคลระดับโปร' })
+  description?: string;
+
+  @ApiProperty({ example: 'CMM_image/Set-Bundler/SET_PHOTO_1.webp' })
+  mainImage: string;
+
+  @ApiProperty({ type: [EquipmentSetItemInBagEntity] })
+  equipmentSetItems: EquipmentSetItemInBagEntity[];
+}
+
+export class BagEquipmentSetItemEntity {
+  @ApiProperty({ example: 'bag-set-001' })
+  id: string;
+
+  @ApiProperty({ example: 1 })
+  itemCount: number;
+
+  @ApiProperty({ example: 'bag-001' })
+  bagId: string;
+
+  @ApiProperty({ example: 'set-001' })
+  equipmentSetId: string;
+
+  @ApiProperty({ example: true })
+  isSelected: boolean;
+
+  @ApiProperty({
+    example: true,
+    description: 'สถานะความพร้อมของเซ็ตอุปกรณ์ในช่วงเวลาที่เลือก',
+  })
+  isAvailable: boolean;
+
+  @ApiProperty({ example: '2024-01-01' })
+  borrowDate: string;
+
+  @ApiProperty({ example: '2024-01-03' })
+  returnDate: string;
+
+  @ApiProperty({ type: EquipmentSetInBagEntity })
+  equipmentSet: EquipmentSetInBagEntity;
 }
 
 export class BagEquipmentItemEntity {
@@ -107,6 +178,9 @@ export class BorrowBagEntity {
 
   @ApiProperty({ type: [BagEquipmentItemEntity] })
   equipmentItems: BagEquipmentItemEntity[];
+
+  @ApiProperty({ type: [BagEquipmentSetItemEntity] })
+  equipmentSetItems: BagEquipmentSetItemEntity[];
 
   @ApiProperty({ type: [BagLabItemEntity] })
   labItems: BagLabItemEntity[];

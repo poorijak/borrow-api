@@ -25,25 +25,12 @@ export class MyBagService {
   ) {}
 
   async getMyBag(userId: string) {
-    const bag = await this.prisma.borrowBag.findFirst({
+    const bag = await this.prisma.borrowBag.upsert({
       where: { userId },
-      include: {
-        equipmentItems: {
-          include: { equipment: true },
-        },
-        labItems: { include: { laboratory: true } },
-      },
+      create: { userId },
+      update: {},
+      select: { id: true },
     });
-
-    if (!bag) {
-      return await this.prisma.borrowBag.create({
-        data: { userId },
-        include: {
-          equipmentItems: { include: { equipment: true } },
-          labItems: { include: { laboratory: true } },
-        },
-      });
-    }
 
     return await this.syncBagTotals(bag.id);
   }
@@ -145,6 +132,7 @@ export class MyBagService {
       include: {
         equipmentItems: true,
         labItems: true,
+        equipmentSetItems: true,
       },
     });
 
@@ -155,9 +143,12 @@ export class MyBagService {
       0,
     );
 
-    const totalQty = equimpentItemSum + bag.labItems.length;
+    const equipmentSetCount = bag.equipmentSetItems.length;
 
-    const totalItemCount = bag.labItems.length + bag.equipmentItems.length;
+    const totalQty = equimpentItemSum + bag.labItems.length + equipmentSetCount;
+
+    const totalItemCount =
+      bag.labItems.length + bag.equipmentItems.length + equipmentSetCount;
 
     const updateBag = await this.prisma.borrowBag.update({
       where: { id: bagId },
@@ -182,6 +173,39 @@ export class MyBagService {
                 mainImage: true,
                 title: true,
                 subCategoryId: true,
+              },
+            },
+          },
+        },
+        equipmentSetItems: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            itemCount: true,
+            bagId: true,
+            equipmentSetId: true,
+            isSelected: true,
+            borrowDate: true,
+            returnDate: true,
+            equipmentSet: {
+              select: {
+                id: true,
+                title: true,
+                description: true,
+                mainImage: true,
+                equipmentSetItems: {
+                  select: {
+                    id: true,
+                    quantity: true,
+                    equipment: {
+                      select: {
+                        id: true,
+                        title: true,
+                        mainImage: true,
+                      },
+                    },
+                  },
+                },
               },
             },
           },
@@ -240,10 +264,64 @@ export class MyBagService {
       }),
     );
 
+    const formattedEquipmentSetItems = await Promise.all(
+      updateBag.equipmentSetItems.map(async (item) => {
+        const equipmentIds = item.equipmentSet.equipmentSetItems.map(
+          (setEq) => setEq.equipment.id,
+        );
+
+        const conflictBookings = await this.prisma.equipmentBooking.findMany({
+          where: {
+            equipmentId: { in: equipmentIds },
+            status: { in: ['approved', 'picked_up'] },
+            bookingDate: { lte: item.returnDate },
+            returnDate: { gte: item.borrowDate },
+          },
+          select: { equipmentTagId: true },
+        });
+
+        const busyTagIds = new Set(
+          conflictBookings.map((b) => b.equipmentTagId),
+        );
+
+        const tags = await this.prisma.equipmentTag.findMany({
+          where: {
+            equipmentId: { in: equipmentIds },
+            status: 'available',
+          },
+          select: { id: true, equipmentId: true },
+        });
+
+        const freeTagsByEquipment = new Map<string, number>();
+        for (const tag of tags) {
+          if (!busyTagIds.has(tag.id)) {
+            freeTagsByEquipment.set(
+              tag.equipmentId,
+              (freeTagsByEquipment.get(tag.equipmentId) || 0) + 1,
+            );
+          }
+        }
+
+        const isAvailable = item.equipmentSet.equipmentSetItems.every(
+          (setEq) =>
+            (freeTagsByEquipment.get(setEq.equipment.id) || 0) >=
+            setEq.quantity,
+        );
+
+        return {
+          ...item,
+          isAvailable,
+          borrowDate: formatDateToYYYYMMDD(item.borrowDate),
+          returnDate: formatDateToYYYYMMDD(item.returnDate),
+        };
+      }),
+    );
+
     return {
       ...updateBag,
-      equipmentCount: equimpentItemSum,
+      equipmentCount: equimpentItemSum + equipmentSetCount,
       equipmentItems: formattedEquipmentItems,
+      equipmentSetItems: formattedEquipmentSetItems,
       labItems: formattedLabItems,
     };
   }
@@ -259,6 +337,17 @@ export class MyBagService {
         id: equipmentSetId,
         status: 'active',
       },
+      include: {
+        equipmentSetItems: {
+          include: {
+            equipment: {
+              include: {
+                equipmentTags: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!existingSet) {
@@ -267,12 +356,41 @@ export class MyBagService {
 
     const existingItem = await this.prisma.bagEquipmentSetItem.findFirst({
       where: {
+        bagId,
         equipmentSetId: existingSet.id,
       },
     });
 
     if (existingItem) {
       throw new BadRequestException('มีเซ็ตอุปกรณ์นี้อยู่ในกระเป๋าแล้ว');
+    }
+
+    const equipmentIds = existingSet.equipmentSetItems.map(
+      (item) => item.equipmentId,
+    );
+
+    const conflictBookings = await this.prisma.equipmentBooking.findMany({
+      where: {
+        equipmentId: { in: equipmentIds },
+        status: { in: ['approved', 'picked_up'] },
+        bookingDate: { lte: returnDate },
+        returnDate: { gte: borrowDate },
+      },
+      select: { equipmentTagId: true },
+    });
+
+    const busyTagIds = new Set(conflictBookings.map((b) => b.equipmentTagId));
+
+    for (const item of existingSet.equipmentSetItems) {
+      const availableTagCount = item.equipment.equipmentTags.filter(
+        (tag) => tag.status === 'available' && !busyTagIds.has(tag.id),
+      ).length;
+
+      if (availableTagCount < item.quantity) {
+        throw new BadRequestException(
+          `อุปกรณ์ "${item.equipment.title}" ในเซ็ตมีไม่เพียงพอในช่วงเวลาที่เลือก`,
+        );
+      }
     }
 
     return await this.prisma.bagEquipmentSetItem.create({

@@ -278,4 +278,11 @@ Controller ทำหน้าที่รับ HTTP Request, ตรวจสอ
 7. **คำสั่ง cURL สำหรับทดสอบ API**
    - เมื่อขอคำสั่ง `curl` สำหรับทดสอบ Endpoint **ไม่ต้องแนบ Auth** (`Authorization: Bearer ...` หรือ Cookie) ให้แสดงเฉพาะ Method, URL, Content-Type (ถ้ามี) และ Request Body เท่านั้น ยกเว้นผู้ใช้จะขอให้ใส่ Auth เป็นพิเศษ
    - เมื่อคำสั่ง `curl` ต้องระบุ ID ต่างๆ (เช่น `id`, `categoryId`, `subCategoryId`, `equipmentId`, `userId` ฯลฯ) **ให้ทำการค้นหา/ดึง ID จริงที่มีอยู่ในฐานข้อมูล (Database) มาใส่ในคำสั่ง curl เสมอ** เพื่อให้พร้อมทดสอบได้ทันทีโดยไม่ต้องใส่ placeholder ทิ้งไว้
+8. **การทำ API Documentation (Swagger / OpenAPI)**
+   - ทุกครั้งที่พัฒนาหรือแก้ไข API Endpoint เสร็จสิ้น ต้องจัดทำ Documentation กำกับเสมอ:
+   - **Entity (Response Doc):** ต้องสร้างหรืออัปเดตไฟล์ Entity ที่เกี่ยวข้องเสมอ โดยใส่ `@ApiProperty` และ `@ApiPropertyOptional` กำกับให้ครบทุกฟิลด์ แล้วนำไปผูกที่ Controller ด้วย `@ApiResponse({ status: ..., type: ...Entity })`
+   - **Request Body Doc:**
+     - **กรณีใช้ DTO (Class-based):** ให้ใส่ `@ApiProperty` / `@ApiPropertyOptional` ภายในไฟล์ DTO ให้ครบถ้วน และที่ Controller ให้เรียก Type จาก Class DTO นั้นโดยตรง (Swagger จะดึง Schema เข้ามาแสดงผลอัตโนมัติ)
+     - **กรณีใช้ Zod:** ให้กำหนด `@ApiBody({ schema: { type: 'object', ... } })` กำกับไว้ที่ Controller ของ Endpoint นั้นโดยตรง เพื่อให้ API Doc แสดง Schema และตัวอย่าง Body ได้อย่างถูกต้อง
+
 
