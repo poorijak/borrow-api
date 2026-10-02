@@ -77,17 +77,31 @@ export class MyBagController {
     return this.myBagService.deleteBagItem(itemId, 'lab');
   }
 
+  @Delete('/set/:itemId')
+  @ApiParam({
+    name: 'itemId',
+    type: String,
+    description: 'Equipment Set Item ID in bag',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Equipment Set removed from bag',
+  })
+  deleteEquipmentSetItem(@Param('itemId') itemId: string) {
+    return this.myBagService.deleteBagItem(itemId, 'equipmentSet');
+  }
+
   @Patch(':type/:itemId/select')
   @ApiParam({
     name: 'type',
-    enum: ['equipment', 'lab'],
+    enum: ['equipment', 'lab', 'equipmentSet'],
     description: 'Item type',
   })
   @ApiParam({ name: 'itemId', type: String, description: 'Item ID' })
   @ApiResponse({ status: 200, description: 'Item selection toggled' })
   seletedEquipmentItem(
     @Param('itemId') itemId: string,
-    @Param('type') type: 'equipment' | 'lab',
+    @Param('type') type: 'equipment' | 'lab' | 'equipmentSet',
   ) {
     return this.myBagService.selectedBagItem(itemId, type);
   }
@@ -95,14 +109,14 @@ export class MyBagController {
   @Patch(':type/:bagId/select-all')
   @ApiParam({
     name: 'type',
-    enum: ['equipment', 'lab'],
+    enum: ['equipment', 'lab', 'equipmentSet'],
     description: 'Item type',
   })
   @ApiParam({ name: 'bagId', type: String, description: 'Bag ID' })
   @ApiResponse({ status: 200, description: 'Select/unselect all items in bag' })
   selectAll(
     @Param('bagId') bagId: string,
-    @Param('type') type: 'equipment' | 'lab',
+    @Param('type') type: 'equipment' | 'lab' | 'equipmentSet',
   ) {
     return this.myBagService.selectAllBagItem(bagId, type);
   }
@@ -110,14 +124,14 @@ export class MyBagController {
   @Patch(':type/:bagId/unselect-all')
   @ApiParam({
     name: 'type',
-    enum: ['equipment', 'lab'],
+    enum: ['equipment', 'lab', 'equipmentSet'],
     description: 'Item type',
   })
   @ApiParam({ name: 'bagId', type: String, description: 'Bag ID' })
   @ApiResponse({ status: 200, description: 'Unselect all items in bag' })
   unselectAll(
     @Param('bagId') bagId: string,
-    @Param('type') type: 'equipment' | 'lab',
+    @Param('type') type: 'equipment' | 'lab' | 'equipmentSet',
   ) {
     return this.myBagService.selectAllBagItem(bagId, type);
   }

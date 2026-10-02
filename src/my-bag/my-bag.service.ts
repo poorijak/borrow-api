@@ -12,7 +12,7 @@ import { LaboratoryService } from 'src/laboratory/laboratory.service';
 import { EquipmentService } from 'src/equipment/equipment.service';
 import { MyBagGateway } from './my-bag.gateway';
 
-type BagItemType = 'equipment' | 'lab';
+type BagItemType = 'equipment' | 'lab' | 'equipmentSet';
 
 @Injectable()
 export class MyBagService {
@@ -49,7 +49,15 @@ export class MyBagService {
   }
 
   async addtoBag(data: AddToBagDto) {
-    const { userId, labId, equipmentId, startDate, endDate, slot } = data;
+    const {
+      userId,
+      labId,
+      equipmentId,
+      startDate,
+      endDate,
+      slot,
+      equipmentSetId,
+    } = data;
     const user = await this.userService.findOne({ id: userId });
 
     if (!user) {
@@ -57,6 +65,18 @@ export class MyBagService {
     }
     const myBag = await this.getMyBag(user.id);
 
+    if (equipmentSetId) {
+      if (!startDate || !endDate) {
+        throw new BadRequestException('กรุณาระบุวันที่เริ่มใช้งานกับวันที่คืน');
+      }
+
+      await this.createEquipmentSet(
+        myBag!.id,
+        equipmentSetId,
+        startDate,
+        endDate,
+      );
+    }
     if (equipmentId) {
       if (!startDate || !endDate) {
         throw new BadRequestException('กรุณาระบุวันที่เริ่มใช้งานกับวันที่คืน');
@@ -228,6 +248,44 @@ export class MyBagService {
     };
   }
 
+  async createEquipmentSet(
+    bagId: string,
+    equipmentSetId: string,
+    borrowDate: Date,
+    returnDate: Date,
+  ) {
+    const existingSet = await this.prisma.equipmentSet.findUnique({
+      where: {
+        id: equipmentSetId,
+        status: 'active',
+      },
+    });
+
+    if (!existingSet) {
+      throw new NotFoundException('ไม่พบเซ็ตอุปกรณ์นี้');
+    }
+
+    const existingItem = await this.prisma.bagEquipmentSetItem.findFirst({
+      where: {
+        equipmentSetId: existingSet.id,
+      },
+    });
+
+    if (existingItem) {
+      throw new BadRequestException('มีเซ็ตอุปกรณ์นี้อยู่ในกระเป๋าแล้ว');
+    }
+
+    return await this.prisma.bagEquipmentSetItem.create({
+      data: {
+        bagId,
+        equipmentSetId: existingSet.id,
+        borrowDate,
+        returnDate,
+        isSelected: false,
+      },
+    });
+  }
+
   async upsertEquipmentItem(
     bagId: string,
     equipmentId: string,
@@ -350,7 +408,7 @@ export class MyBagService {
     return { status: 'success', bag: updatedBag };
   }
 
-  async deleteBagItem(itemId: string, type: 'lab' | 'equipment') {
+  async deleteBagItem(itemId: string, type: BagItemType) {
     if (type === 'lab') {
       const labItem = await this.prisma.bagLabItem.delete({
         where: { id: itemId },
@@ -361,6 +419,18 @@ export class MyBagService {
         this.bagGateway.notifyBagUpdated(labItem.borrowBag.userId);
       }
       return labItem;
+    }
+
+    if (type === 'equipmentSet') {
+      const setItem = await this.prisma.bagEquipmentSetItem.delete({
+        where: { id: itemId },
+        include: { bag: { select: { userId: true, id: true } } },
+      });
+      if (setItem.bag) {
+        await this.syncBagTotals(setItem.bag.id);
+        this.bagGateway.notifyBagUpdated(setItem.bag.userId);
+      }
+      return setItem;
     }
 
     const equipmentItem = await this.prisma.bagEquipmentItem.delete({
@@ -407,13 +477,33 @@ export class MyBagService {
       });
     }
 
+    if (type === 'equipmentSet') {
+      const item = await this.prisma.bagEquipmentSetItem.findUnique({
+        where: { id: itemId },
+        select: { id: true, isSelected: true },
+      });
+
+      if (!item) {
+        throw new NotFoundException('ไม่พบรายการนี้ในกระเป๋า');
+      }
+
+      return this.prisma.bagEquipmentSetItem.update({
+        where: { id: item.id },
+        data: { isSelected: !item.isSelected },
+      });
+    }
+
     throw new BadRequestException('ประเภทไม่ถูกต้อง');
   }
 
   async selectAllBagItem(bagId: string, type: BagItemType) {
     const borrowBag = await this.prisma.borrowBag.findUnique({
       where: { id: bagId },
-      include: { labItems: true, equipmentItems: true },
+      include: {
+        labItems: true,
+        equipmentItems: true,
+        equipmentSetItems: true,
+      },
     });
 
     if (!borrowBag) {
@@ -439,6 +529,7 @@ export class MyBagService {
 
       return { message: 'equipment update success' };
     }
+
     if (type === 'lab') {
       const items = await this.prisma.bagLabItem.findMany({
         where: { bagId },
@@ -457,6 +548,26 @@ export class MyBagService {
       this.bagGateway.notifyBagUpdated(borrowBag.userId);
 
       return { message: 'lab update success' };
+    }
+
+    if (type === 'equipmentSet') {
+      const items = await this.prisma.bagEquipmentSetItem.findMany({
+        where: { bagId },
+        select: { id: true, isSelected: true },
+      });
+
+      const allSelected = items.every((item) => item.isSelected);
+
+      await this.prisma.bagEquipmentSetItem.updateMany({
+        where: { bagId: borrowBag.id },
+        data: {
+          isSelected: !allSelected,
+        },
+      });
+
+      this.bagGateway.notifyBagUpdated(borrowBag.userId);
+
+      return { message: 'equipment set update success' };
     }
   }
 }

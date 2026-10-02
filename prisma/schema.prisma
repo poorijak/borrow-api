@@ -191,14 +191,16 @@ model EquipmentTag {
 }
 
 model EquipmentSet {
-  id                String             @id @default(uuid())
-  title             String             @unique
-  status            ActiveStatus       @default(active)
-  description       String?
-  mainImage         String
-  updatedAt         DateTime           @updatedAt
-  createdAt         DateTime           @default(now())
-  equipmentSetItems EquipmentSetItem[]
+  id                   String                @id @default(uuid())
+  title                String                @unique
+  status               ActiveStatus          @default(active)
+  description          String?
+  mainImage            String
+  borrowedQty          Int                   @default(0)
+  updatedAt            DateTime              @updatedAt
+  createdAt            DateTime              @default(now())
+  equipmentSetItems    EquipmentSetItem[]
+  bagEquipmentSetItems BagEquipmentSetItem[]
 
   @@index([status])
 }
@@ -259,15 +261,16 @@ model LabBooking {
 }
 
 model BorrowBag {
-  id             String             @id @default(uuid())
-  itemCount      Int                @default(0)
-  totalQty       Int                @default(0)
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  userId         String             @unique
-  owner          User               @relation(fields: [userId], references: [id])
-  equipmentItems BagEquipmentItem[]
-  labItems       BagLabItem[]
+  id                String                @id @default(uuid())
+  itemCount         Int                   @default(0)
+  totalQty          Int                   @default(0)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  userId            String                @unique
+  owner             User                  @relation(fields: [userId], references: [id])
+  equipmentItems    BagEquipmentItem[]
+  equipmentSetItems BagEquipmentSetItem[]
+  labItems          BagLabItem[]
 }
 
 model BagEquipmentItem {
@@ -289,6 +292,28 @@ model BagEquipmentItem {
 
   @@unique([bagId, equipmentId, borrowDate, returnDate])
   @@index([equipmentId])
+}
+
+model BagEquipmentSetItem {
+  id        String @id @default(uuid())
+  itemCount Int    @default(1)
+
+  bagId String
+  bag   BorrowBag @relation(fields: [bagId], references: [id], onDelete: Cascade)
+
+  equipmentSetId String
+  equipmentSet   EquipmentSet @relation(fields: [equipmentSetId], references: [id], onDelete: Cascade)
+
+  borrowDate DateTime
+  returnDate DateTime
+
+  isSelected Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([bagId, equipmentSetId, borrowDate, returnDate])
+  @@index([equipmentSetId])
+  @@index([bagId])
 }
 
 model BagLabItem {
@@ -400,9 +425,9 @@ model EquipmentRequestItem {
 }
 
 model UserProfile {
-  id     String @id @default(uuid())
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String  @id @default(uuid())
+  userId         String  @unique
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   fullName       String?
   studentId      String?
   phone          String?
