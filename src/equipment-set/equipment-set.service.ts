@@ -14,7 +14,10 @@ import { PrismaService } from 'prisma/prisma.service';
 
 import { EquipmentSet, EquipmentSetResponse } from '@/types';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { GetEquipmentSetQueryDto } from './dto/equipment-set.dto';
+import {
+  GetEquipmentSetAvailableQuery,
+  GetEquipmentSetQueryDto,
+} from './dto/equipment-set.dto';
 import { EquipmentSetGateway } from './equipment-set.gateway';
 
 export type GetEquipmentSetsParams = {
@@ -88,6 +91,79 @@ export class EquipmentSetService {
     return created;
   }
 
+  async getEquipmentSetsAvailable(query: GetEquipmentSetAvailableQuery) {
+    const { bookingDate, returnDate } = query;
+
+    const equipmentSetList = await this.prisma.equipmentSet.findMany({
+      where: { status: 'active' },
+      include: {
+        equipmentSetItems: {
+          include: {
+            equipment: {
+              include: {
+                equipmentTags: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const allEquipmentIds = [
+      ...new Set(
+        equipmentSetList.flatMap((set) =>
+          set.equipmentSetItems.map((item) => item.equipmentId),
+        ),
+      ),
+    ];
+
+    const conflictBookings = await this.prisma.equipmentBooking.findMany({
+      where: {
+        equipment: { id: { in: allEquipmentIds } },
+        status: { in: ['approved', 'picked_up'] },
+        bookingDate: { lte: returnDate },
+        returnDate: { gte: bookingDate },
+      },
+      select: { equipmentTagId: true },
+    });
+
+    const busyTagIds = new Set(conflictBookings.map((b) => b.equipmentTagId));
+
+    return equipmentSetList.map((set) => {
+      const itemsWithAvailability = set.equipmentSetItems.map((item) => {
+        const availableQty = item.equipment.equipmentTags.filter(
+          (tag) => tag.status === 'available' && !busyTagIds.has(tag.id),
+        ).length;
+
+        return {
+          equipmentId: item.equipmentId,
+          quantity: item.quantity,
+          availableQty,
+          isItemAvailable: availableQty >= item.quantity,
+          equipment: {
+            id: item.equipment.id,
+            title: item.equipment.title,
+            mainImage: item.equipment.mainImage,
+            status: item.equipment.status,
+          },
+        };
+      });
+
+      const isAvailable = itemsWithAvailability.every(
+        (item) => item.isItemAvailable,
+      );
+
+      return {
+        id: set.id,
+        title: set.title,
+        description: set.description,
+        mainImage: set.mainImage,
+        status: set.status,
+        isAvailable,
+        equipmentSetItems: itemsWithAvailability,
+      };
+    });
+  }
   async getEquipmentSets(
     params: GetEquipmentSetsParams,
   ): Promise<EquipmentSet[]> {

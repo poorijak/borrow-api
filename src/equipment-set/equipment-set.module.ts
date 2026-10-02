@@ -8,5 +8,6 @@ import { EquipmentSetGateway } from './equipment-set.gateway';
   imports: [R2Module],
   controllers: [EquipmentSetController],
   providers: [EquipmentSetService, EquipmentSetGateway],
+  exports: [EquipmentSetService],
 })
 export class EquipmentSetModule {}

@@ -22,9 +22,19 @@ import {
   type UpdateStatusSchema,
   updateStatusSchema,
 } from '@/schemas/category.schema';
-import { GetEquipmentSetQueryDto } from './dto/equipment-set.dto';
-import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  GetEquipmentSetAvailableQuery,
+  GetEquipmentSetQueryDto,
+} from './dto/equipment-set.dto';
+import {
+  ApiBody,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  EquipmentSetAvailableEntity,
   EquipmentSetEntity,
   EquipmentSetResponseEntity,
 } from './entities/equipment-set.entity';
@@ -56,6 +66,32 @@ export class EquipmentSetController {
     @Body(new ZodValidationPipe(equipmentSetSchema)) body: EquipmentSetVale,
   ) {
     return this.equipmentSetService.create(body);
+  }
+
+  @Get('available')
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.INSTRUCTOR, Role.STUDENT)
+  @ApiQuery({
+    name: 'bookingDate',
+    type: String,
+    example: '2024-07-03',
+    description: 'วันที่เริ่มยืม',
+  })
+  @ApiQuery({
+    name: 'returnDate',
+    type: String,
+    example: '2024-07-05',
+    description: 'วันที่คืน',
+  })
+  @ApiResponse({
+    status: 200,
+    type: [EquipmentSetAvailableEntity],
+    description:
+      'Get equipment sets with availability for the given date range',
+  })
+  getEquipmentSetAvailable(
+    @Query() query: GetEquipmentSetAvailableQuery,
+  ): Promise<EquipmentSetAvailableEntity[]> {
+    return this.equipmentSetService.getEquipmentSetsAvailable(query);
   }
 
   @Get()

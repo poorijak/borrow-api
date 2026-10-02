@@ -95,3 +95,60 @@ export class EquipmentSetResponseEntity {
   @ApiProperty({ type: EquipmentSetMetaEntity })
   meta: EquipmentSetMetaEntity;
 }
+
+export class EquipmentAvailableItemEntity {
+  @ApiProperty({ example: 'eq-001' })
+  id: string;
+
+  @ApiProperty({ example: 'กล้อง Sony A7IV' })
+  title: string;
+
+  @ApiProperty({ example: 'https://cdn.example.com/sony.jpg' })
+  mainImage: string;
+
+  @ApiProperty({ example: 'active', enum: ['active', 'inactive'] })
+  status: string;
+}
+
+export class EquipmentSetItemAvailableEntity {
+  @ApiProperty({ example: 'eq-001' })
+  equipmentId: string;
+
+  @ApiProperty({ example: 2, description: 'จำนวนที่ต้องการ' })
+  quantity: number;
+
+  @ApiProperty({ example: 1, description: 'จำนวนที่ว่างในช่วงวันนั้น' })
+  availableQty: number;
+
+  @ApiProperty({ example: false, description: 'availableQty >= quantity' })
+  isItemAvailable: boolean;
+
+  @ApiProperty({ type: EquipmentAvailableItemEntity })
+  equipment: EquipmentAvailableItemEntity;
+}
+
+export class EquipmentSetAvailableEntity {
+  @ApiProperty({ example: 'set-001' })
+  id: string;
+
+  @ApiProperty({ example: 'เซ็ตถ่ายภาพสตูดิโอ A' })
+  title: string;
+
+  @ApiProperty({ example: 'ชุดอุปกรณ์ไฟและกล้องครบเซ็ต', nullable: true })
+  description: string | null;
+
+  @ApiProperty({ example: 'https://cdn.example.com/set-a.jpg' })
+  mainImage: string;
+
+  @ApiProperty({ example: 'active', enum: ['active', 'inactive'] })
+  status: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'true เมื่อทุก item ใน set มีของพอ',
+  })
+  isAvailable: boolean;
+
+  @ApiProperty({ type: [EquipmentSetItemAvailableEntity] })
+  equipmentSetItems: EquipmentSetItemAvailableEntity[];
+}
