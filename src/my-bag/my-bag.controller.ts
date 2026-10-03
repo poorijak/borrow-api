@@ -17,7 +17,7 @@ import { Role } from 'src/admin/role.enum';
 import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowBagEntity } from './entities/bag.entity';
 import { GetUser } from 'src/common/guards/getUser';
-import type { User } from '@/types';
+import type { AuthUser } from '@/types';
 
 @ApiTags('My Bag')
 @Controller('bag')
@@ -32,10 +32,10 @@ export class MyBagController {
     description: 'Add equipment or lab item to user bag',
   })
   @ApiResponse({ status: 201, description: 'Item added to bag' })
-  addToCart(@Body() body: AddToBagDto, @GetUser() user: User) {
+  addToCart(@Body() body: AddToBagDto, @GetUser() user: AuthUser) {
     return this.myBagService.addtoBag({
       ...body,
-      userId: user?.id ?? body.userId,
+      userId: user?.userId ?? body.userId,
     });
   }
 
@@ -45,8 +45,8 @@ export class MyBagController {
     type: BorrowBagEntity,
     description: 'Get current user borrow bag with items',
   })
-  findMyBag(@GetUser() user: User) {
-    return this.myBagService.getMyBag(user.id);
+  findMyBag(@GetUser() user: AuthUser) {
+    return this.myBagService.getMyBag(user.userId);
   }
 
   @Get(':userId')
