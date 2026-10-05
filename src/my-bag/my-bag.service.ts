@@ -35,16 +35,9 @@ export class MyBagService {
     return await this.syncBagTotals(bag.id);
   }
 
-  async addtoBag(data: AddToBagDto) {
-    const {
-      userId,
-      labId,
-      equipmentId,
-      startDate,
-      endDate,
-      slot,
-      equipmentSetId,
-    } = data;
+  async addtoBag(userId: string, data: AddToBagDto) {
+    const { labId, equipmentId, startDate, endDate, slot, equipmentSetId } =
+      data;
     const user = await this.userService.findOne({ id: userId });
 
     if (!user) {
