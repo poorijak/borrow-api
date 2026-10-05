@@ -618,9 +618,21 @@ export class MyBagService {
     const borrowBag = await this.prisma.borrowBag.findUnique({
       where: { id: bagId },
       include: {
-        labItems: true,
-        equipmentItems: true,
-        equipmentSetItems: true,
+        labItems: {
+          select: {
+            isSelected: true,
+          },
+        },
+        equipmentItems: {
+          select: {
+            isSelected: true,
+          },
+        },
+        equipmentSetItems: {
+          select: {
+            isSelected: true,
+          },
+        },
       },
     });
 
@@ -629,23 +641,37 @@ export class MyBagService {
     }
 
     if (type === 'equipment') {
-      const items = await this.prisma.bagEquipmentItem.findMany({
-        where: { bagId },
-        select: { id: true, isSelected: true },
-      });
+      const allEquipmentSelected =
+        borrowBag.equipmentItems.every((item) => item.isSelected) ?? true;
 
-      const allSelected = items.every((item) => item.isSelected);
+      const allEquipmentSetSelected =
+        borrowBag.equipmentSetItems.every((set) => set.isSelected) ?? true;
 
-      await this.prisma.bagEquipmentItem.updateMany({
-        where: { bagId: borrowBag.id },
-        data: {
-          isSelected: !allSelected,
-        },
-      });
+      const isAllSelected = allEquipmentSelected && allEquipmentSetSelected;
+      const nextState = !isAllSelected;
+
+      const updated = await this.prisma.$transaction([
+        this.prisma.bagEquipmentItem.updateMany({
+          where: { bagId: bagId },
+          data: {
+            isSelected: nextState,
+          },
+        }),
+
+        this.prisma.bagEquipmentSetItem.updateMany({
+          where: { bagId: bagId },
+          data: {
+            isSelected: nextState,
+          },
+        }),
+      ]);
 
       this.bagGateway.notifyBagUpdated(borrowBag.userId);
 
-      return { message: 'equipment update success' };
+      return {
+        message: 'equipment and equipmentSet update success',
+        data: updated,
+      };
     }
 
     if (type === 'lab') {

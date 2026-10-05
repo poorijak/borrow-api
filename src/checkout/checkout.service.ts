@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { BorrowValues } from '@/schemas';
 import { AuthUser } from '@/types';
@@ -10,8 +14,16 @@ type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   include: {
     labItems: true;
     equipmentItems: true;
+    equipmentSetItems: true;
   };
 }>;
+
+type EquipmentBookingDate = {
+  equipmentId: string;
+  quantity: number;
+  borrowDate: Date;
+  returnDate: Date;
+};
 
 @Injectable()
 export class CheckoutService {
@@ -29,14 +41,22 @@ export class CheckoutService {
         include: {
           labItems: true,
           equipmentItems: true,
+          equipmentSetItems: true,
         },
       });
 
-      if (
-        !userBag ||
-        (userBag.labItems.length === 0 && userBag.equipmentItems.length === 0)
-      ) {
-        throw new BadRequestException('ไม่พบของในกระเป๋า');
+      if (!userBag) {
+        throw new NotFoundException('ไม่พบเจอกระเป๋า');
+      }
+
+      const hasSelectedItems = [
+        ...userBag.equipmentSetItems,
+        ...userBag.labItems,
+        ...userBag.equipmentItems,
+      ].some((item) => item.isSelected);
+
+      if (!hasSelectedItems) {
+        throw new BadRequestException('กรุณาเลือกรายการที่ต้องการยืม');
       }
 
       const request = await this.createBorrowRequest(
@@ -49,6 +69,7 @@ export class CheckoutService {
 
       await this.deleteEquipmentItems(userBag.id, tx);
       await this.deleteLabItems(userBag.id, tx);
+      await this.deleteEquipmentSetItems(userBag.id, tx);
     });
 
     if (requestId) {
@@ -66,8 +87,8 @@ export class CheckoutService {
     userId: string,
   ) {
     const userInfo = data.step1;
-    const equipment = data.equipment;
-    const lab = data.lab;
+    const equipmentInfo = data.equipment;
+    const labInfo = data.lab;
 
     // expired Date
     const now = new Date();
@@ -79,20 +100,92 @@ export class CheckoutService {
       (item) => item.isSelected && item.itemCount > 0,
     );
 
+    const selectedEquipmentSet = userBag.equipmentSetItems.filter(
+      (set) => set.isSelected,
+    );
+
+    const equipmentMap = new Map<string, EquipmentBookingDate>();
+
+    const setIds = selectedEquipmentSet.map((set) => set.equipmentSetId);
+
+    const equipmentInSet = await tx.equipmentSetItem.findMany({
+      where: {
+        setId: { in: setIds },
+      },
+      select: {
+        setId: true,
+        equipmentId: true,
+        quantity: true,
+      },
+    });
+
+    for (const targetSet of selectedEquipmentSet) {
+      if (!targetSet?.borrowDate || !targetSet.isSelected) {
+        throw new BadRequestException('ไม่พบวันที่ต้องการยืม');
+      }
+
+      const itemInSet = equipmentInSet.filter(
+        (eq) => eq.setId === targetSet.equipmentSetId,
+      );
+
+      for (const item of itemInSet) {
+        const mapKey = `${item.equipmentId}_${new Date(targetSet.borrowDate).getTime()}_${new Date(targetSet.returnDate).getTime()}`;
+
+        const existing = equipmentMap.get(mapKey);
+
+        if (existing) {
+          existing.quantity += item.quantity;
+        } else {
+          equipmentMap.set(mapKey, {
+            equipmentId: item.equipmentId,
+            quantity: item.quantity,
+            borrowDate: targetSet.borrowDate,
+            returnDate: targetSet.returnDate,
+          });
+        }
+      }
+    }
+
+    for (const equipment of selectedEquipment) {
+      const mapKey = `${equipment.equipmentId}_${new Date(equipment.borrowDate).getTime()}_${new Date(equipment.returnDate).getTime()}`;
+
+      const existing = equipmentMap.get(mapKey);
+      if (existing) {
+        existing.quantity += equipment.itemCount;
+      } else {
+        equipmentMap.set(mapKey, {
+          equipmentId: equipment.equipmentId,
+          quantity: equipment.itemCount,
+          borrowDate: equipment.borrowDate,
+          returnDate: equipment.returnDate,
+        });
+      }
+    }
+
     // create Equpment Request Item etc. equipment id  , quantity
     const createEquipmentRequestItem: {
       equipmentId: string;
       quantity: number;
     }[] = [];
 
-    selectedEquipment.map((eq) => {
+    const createEquipmentSetRequestItem: {
+      equipmentSetId: string;
+      quantity: number;
+    }[] = [];
+
+    selectedEquipment.forEach((eq) => {
       createEquipmentRequestItem.push({
         equipmentId: eq.equipmentId,
         quantity: eq.itemCount,
       });
     });
 
-    // create equipmentBooking and assign Equipment Tag
+    selectedEquipmentSet.forEach((set) => {
+      createEquipmentSetRequestItem.push({
+        equipmentSetId: set.equipmentSetId,
+        quantity: set.itemCount,
+      });
+    });
 
     const bookingToCreate: {
       equipmentId: string;
@@ -102,36 +195,65 @@ export class CheckoutService {
       expiresAt: Date;
     }[] = [];
 
-    // กันเรื่องยื่มอุปกรณ์เดียวกันแต่คนละวัน แต่วันซ้อนกัน
-    const usedTag = new Set<string>();
+    const equipmentIds = [...equipmentMap.values()].map(
+      (eqM) => eqM.equipmentId,
+    );
 
-    for (const item of selectedEquipment) {
-      const availableTag = await tx.equipmentTag.findMany({
-        where: {
-          equipmentId: item.equipmentId,
-          status: 'available',
-          equipmentBookings: {
-            none: {
-              status: { in: ['approved', 'picked_up'] },
-              bookingDate: { lte: item.returnDate },
-              returnDate: { gte: item.borrowDate },
-            },
-          },
-        },
+    const unqiqueIds = [...new Set(equipmentIds)].sort();
+
+    for (const id of unqiqueIds) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+    }
+
+    const equipmentTags = await tx.equipmentTag.findMany({
+      where: {
+        equipmentId: { in: equipmentIds },
+        status: 'available',
+      },
+      select: {
+        equipmentId: true,
+        id: true,
+        equipmentBookings: true,
+      },
+    });
+
+    for (const item of equipmentMap.values()) {
+      const freeTags = equipmentTags.filter((t) => {
+        let isOverlaping = false;
+
+        if (t.equipmentId !== item.equipmentId) return false;
+
+        const hasDbOverlap = t.equipmentBookings.some((b) => {
+          const isValidStatus =
+            b.status === 'approved' || b.status === 'picked_up';
+
+          const hasDateOvelap =
+            b.bookingDate <= item.returnDate && b.returnDate >= item.borrowDate;
+
+          return isValidStatus && hasDateOvelap;
+        });
+
+        const hasRamOverlap = bookingToCreate.some(
+          (b) =>
+            b.equipmentTagId === t.id &&
+            b.bookingDate <= item.returnDate &&
+            b.returnDate >= item.borrowDate,
+        );
+
+        isOverlaping = hasDbOverlap || hasRamOverlap;
+
+        return !isOverlaping;
       });
 
-      const freeTags = availableTag.filter((t) => !usedTag.has(t.id));
-
-      if (freeTags.length < item.itemCount) {
+      if (freeTags.length < item.quantity) {
         throw new BadRequestException(
           `อุปกรณ์บางรายการมีจำนวนไม่เพียงพอในช่วงวันที่เลือก`,
         );
       }
 
-      const assigned = freeTags.slice(0, item.itemCount);
+      const assigned = freeTags.slice(0, item.quantity);
 
       for (const tag of assigned) {
-        usedTag.add(tag.id);
         bookingToCreate.push({
           equipmentId: item.equipmentId,
           equipmentTagId: tag.id,
@@ -167,6 +289,12 @@ export class CheckoutService {
       await this.redis.delPattern('userProfile:*');
     }
 
+    const canEquipentCreate =
+      (userBag.equipmentItems.length > 0 ||
+        userBag.equipmentSetItems.length > 0) &&
+      (selectedEquipment.length > 0 || selectedEquipmentSet.length > 0) &&
+      equipmentInfo;
+
     return await tx.borrowRequest.create({
       data: {
         userId: userId,
@@ -176,38 +304,47 @@ export class CheckoutService {
         phone: userInfo.phone,
         educationLevel: userInfo.educationLevel,
         idCardImage: userInfo.idCardImageKey,
-        ...(userBag.equipmentItems.length > 0 &&
-          selectedEquipment &&
-          equipment && {
-            equipmentDetail: {
-              create: {
-                subjectId: equipment?.subjectId,
-                teacherId: equipment?.teacherId,
-                purpose: equipment?.purpose,
-                additionalItems: equipment?.additionalItems,
+        ...(canEquipentCreate && {
+          equipmentDetail: {
+            create: {
+              subjectId: equipmentInfo?.subjectId,
+              teacherId: equipmentInfo?.teacherId,
+              purpose: equipmentInfo?.purpose,
+              additionalItems: equipmentInfo?.additionalItems,
 
+              ...(createEquipmentRequestItem.length > 0 && {
                 equipmentRequestItems: {
                   createMany: {
                     data: createEquipmentRequestItem,
                   },
                 },
+              }),
+              ...(createEquipmentSetRequestItem.length > 0 && {
+                equipmentSetRequestItems: {
+                  createMany: {
+                    data: createEquipmentSetRequestItem,
+                  },
+                },
+              }),
+              ...(bookingToCreate.length > 0 && {
                 equipmentBookings: {
                   createMany: {
                     data: bookingToCreate,
                   },
                 },
-              },
+              }),
             },
-          }),
+          },
+        }),
 
         ...(userBag.labItems.length > 0 &&
-          lab && {
-            labBookingDetails: {
+          labInfo && {
+            labInfoBookingDetails: {
               create: {
-                subjectId: lab.subjectId,
-                teacherId: lab.teacherId,
-                usageDetails: lab.usageDetails,
-                memberNames: lab.memberNames,
+                subjectId: labInfo.subjectId,
+                teacherId: labInfo.teacherId,
+                usageDetails: labInfo.usageDetails,
+                memberNames: labInfo.memberNames,
                 labBookings: {
                   createMany: {
                     data: userBag.labItems
@@ -234,6 +371,11 @@ export class CheckoutService {
   }
   async deleteLabItems(bagId: string, tx: Prisma.TransactionClient) {
     return await tx.bagLabItem.deleteMany({
+      where: { bagId, isSelected: true },
+    });
+  }
+  async deleteEquipmentSetItems(bagId: string, tx: Prisma.TransactionClient) {
+    return await tx.bagEquipmentSetItem.deleteMany({
       where: { bagId, isSelected: true },
     });
   }

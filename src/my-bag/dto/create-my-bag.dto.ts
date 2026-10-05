@@ -1,16 +1,9 @@
 import { TimeSlot } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsDate, IsIn, IsOptional, IsString } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AddToBagDto {
-  @ApiProperty({
-    example: 'user-001',
-    description: 'รหัสผู้ใช้งาน',
-  })
-  @IsString()
-  userId: string;
-
   @ApiPropertyOptional({
     example: 'eq-001',
     description: 'รหัสอุปกรณ์ (กรณีเพิ่มอุปกรณ์เดี่ยว)',

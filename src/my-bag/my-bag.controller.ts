@@ -35,7 +35,7 @@ export class MyBagController {
   addToCart(@Body() body: AddToBagDto, @GetUser() user: AuthUser) {
     return this.myBagService.addtoBag({
       ...body,
-      userId: user?.userId ?? body.userId,
+      userId: user?.userId,
     });
   }
 
