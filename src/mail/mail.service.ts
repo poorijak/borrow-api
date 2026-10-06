@@ -118,7 +118,7 @@ export class MailService {
               ? labBookingDetails.id
               : undefined,
         });
-        const approvalLink = `${process.env.FRONTEND_URL}/approve/${token}`;
+        const approvalLink = `${process.env.FRONTEND_DEV_URL}/approve/${token}`;
 
         const emailHtml = await generateBorrowEmailHtml({
           approvalLink,
