@@ -9,6 +9,7 @@ import { AuthUser } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { MailService } from 'src/mail/mail.service';
 import { RedisService } from '@/redis/redis.service';
+import { MyBagGateway } from '@/my-bag/my-bag.gateway';
 
 type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   include: {
@@ -31,6 +32,7 @@ export class CheckoutService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly redis: RedisService,
+    private readonly myBagSocket: MyBagGateway,
   ) {}
 
   async checkout(data: BorrowValues, currentUser: AuthUser) {
@@ -71,6 +73,8 @@ export class CheckoutService {
       await this.deleteLabItems(userBag.id, tx);
       await this.deleteEquipmentSetItems(userBag.id, tx);
     });
+
+    this.myBagSocket.notifyBagUpdated(currentUser.userId);
 
     if (requestId) {
       this.mail.sendBorrowRequest(requestId).catch((err) => {

@@ -10,5 +10,6 @@ import { MyBagGateway } from './my-bag.gateway';
   imports: [UserModule, LaboratoryModule, EquipmentModule],
   controllers: [MyBagController],
   providers: [MyBagService, MyBagGateway],
+  exports: [MyBagGateway],
 })
 export class MyBagModule {}

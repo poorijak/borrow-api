@@ -18,7 +18,7 @@ export class MailService {
     private readonly jwt: JwtService,
   ) {
     this.resend = new Resend(process.env.RESEND_API_KEY);
-    this.from = process.env.RESEND_FROM ?? 'noreply@example.com'; //
+    this.from = process.env.RESEND_FROM ?? 'noreply@example.com';
   }
 
   async sendBorrowRequest(requestId: string) {
