@@ -339,7 +339,7 @@ export class CheckoutService {
 
         ...(userBag.labItems.length > 0 &&
           labInfo && {
-            labInfoBookingDetails: {
+            labBookingDetails: {
               create: {
                 subjectId: labInfo.subjectId,
                 teacherId: labInfo.teacherId,
