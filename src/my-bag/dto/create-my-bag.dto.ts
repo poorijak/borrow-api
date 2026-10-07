@@ -5,6 +5,14 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AddToBagDto {
   @ApiPropertyOptional({
+    example: 'user-uuid-001',
+    description: 'รหัสผู้ใช้ (ถ้าไม่ส่งจะใช้จาก JWT token)',
+  })
+  @IsOptional()
+  @IsString()
+  userId?: string;
+
+  @ApiPropertyOptional({
     example: 'eq-001',
     description: 'รหัสอุปกรณ์ (กรณีเพิ่มอุปกรณ์เดี่ยว)',
   })

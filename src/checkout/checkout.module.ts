@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { CheckoutService } from './checkout.service';
 import { CheckoutController } from './checkout.controller';
-import { MailService } from 'src/mail/mail.service';
 import { MyBagModule } from '@/my-bag/my-bag.module';
+import { QueueModuel } from '@/queue/queue.module';
 
 @Module({
-  imports: [MyBagModule],
+  imports: [MyBagModule, QueueModuel],
   controllers: [CheckoutController],
-  providers: [CheckoutService, MailService],
+  providers: [CheckoutService],
 })
 export class CheckoutModule {}

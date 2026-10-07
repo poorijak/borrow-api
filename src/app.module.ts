@@ -19,9 +19,20 @@ import { ApprovalModule } from './approval/approval.module';
 import { RequestModule } from './request/request.module';
 import { RedisModule } from './redis/redis.module';
 import { EquipmentSetModule } from './equipment-set/equipment-set.module';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          host: config.get<string>('REDIS_HOST', 'localhost'),
+          port: config.get<number>('REDIS_PORT', 6379),
+        },
+      }),
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
     }),

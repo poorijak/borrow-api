@@ -36,9 +36,10 @@ export class MyBagService {
   }
 
   async addtoBag(userId: string, data: AddToBagDto) {
+    const targetUserId = data.userId ?? userId;
     const { labId, equipmentId, startDate, endDate, slot, equipmentSetId } =
       data;
-    const user = await this.userService.findOne({ id: userId });
+    const user = await this.userService.findOne({ id: targetUserId });
 
     if (!user) {
       throw new BadRequestException('ไม่พบผู้ใช้');
@@ -114,9 +115,9 @@ export class MyBagService {
       }
     }
 
-    this.bagGateway.notifyBagUpdated(userId);
+    this.bagGateway.notifyBagUpdated(targetUserId);
 
-    return this.getMyBag(userId);
+    return this.getMyBag(targetUserId);
   }
 
   async syncBagTotals(bagId: string) {

@@ -9,7 +9,6 @@ import {
 import path from 'path';
 import { borrowRequest } from '@/types';
 
-// ใช้ path.join และ __dirname เพื่อให้หาไฟล์เจอไม่ว่าจะรันจากโฟลเดอร์ไหน
 const getFontPath = (name: string) => path.join(__dirname, '..', 'font', name);
 
 Font.register({

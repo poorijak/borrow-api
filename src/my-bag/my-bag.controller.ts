@@ -33,7 +33,8 @@ export class MyBagController {
   })
   @ApiResponse({ status: 201, description: 'Item added to bag' })
   addToCart(@Body() body: AddToBagDto, @GetUser() user: AuthUser) {
-    return this.myBagService.addtoBag(user.userId, body);
+    const targetUserId = body.userId ?? user.userId;
+    return this.myBagService.addtoBag(targetUserId, body);
   }
 
   @Get('me')

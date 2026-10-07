@@ -32,12 +32,14 @@ const step3LabSchema = z.object({
 });
 
 export const borrowFormSchema = z.object({
+  userId: z.string().optional(),
   step1: step1UserSchema,
   equipment: step2EquipmentSchema.optional(),
   lab: step3LabSchema.optional(),
 });
 
 export const borrowSchema = z.object({
+  userId: z.string().optional(),
   step1: step1UserSchemaRequest,
   equipment: step2EquipmentSchema.optional(),
   lab: step3LabSchema.optional(),

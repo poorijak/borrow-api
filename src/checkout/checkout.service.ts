@@ -7,9 +7,9 @@ import { Prisma } from '@prisma/client';
 import type { BorrowValues } from '@/schemas';
 import { AuthUser } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
-import { MailService } from 'src/mail/mail.service';
 import { RedisService } from '@/redis/redis.service';
 import { MyBagGateway } from '@/my-bag/my-bag.gateway';
+import { MailProducer } from '@/queue/producers/mail.producer';
 
 type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   include: {
@@ -30,16 +30,17 @@ type EquipmentBookingDate = {
 export class CheckoutService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly mail: MailService,
     private readonly redis: RedisService,
     private readonly myBagSocket: MyBagGateway,
+    private readonly mailProducer: MailProducer,
   ) {}
 
   async checkout(data: BorrowValues, currentUser: AuthUser) {
+    const userId = data.userId ?? currentUser.userId;
     let requestId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const userBag = await tx.borrowBag.findFirst({
-        where: { userId: currentUser.userId },
+        where: { userId },
         include: {
           labItems: true,
           equipmentItems: true,
@@ -65,7 +66,7 @@ export class CheckoutService {
         tx,
         data,
         userBag,
-        currentUser.userId,
+        userId,
       );
       requestId = request.id;
 
@@ -74,12 +75,10 @@ export class CheckoutService {
       await this.deleteEquipmentSetItems(userBag.id, tx);
     });
 
-    this.myBagSocket.notifyBagUpdated(currentUser.userId);
+    this.myBagSocket.notifyBagUpdated(userId);
 
     if (requestId) {
-      this.mail.sendBorrowRequest(requestId).catch((err) => {
-        console.error('Failed to send email:', err);
-      });
+      await this.mailProducer.addSendEmailJob(requestId);
     }
     return { success: true, requestId };
   }
