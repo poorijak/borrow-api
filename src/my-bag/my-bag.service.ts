@@ -161,6 +161,7 @@ export class MyBagService {
             isSelected: true,
             borrowDate: true,
             returnDate: true,
+            createdAt: true,
             equipment: {
               select: {
                 id: true,
@@ -181,6 +182,7 @@ export class MyBagService {
             isSelected: true,
             borrowDate: true,
             returnDate: true,
+            createdAt: true,
             equipmentSet: {
               select: {
                 id: true,
@@ -212,6 +214,7 @@ export class MyBagService {
             labId: true,
             date: true,
             slot: true,
+            createdAt: true,
             isSelected: true,
             laboratory: {
               select: {
@@ -254,6 +257,7 @@ export class MyBagService {
             ...item.equipment,
             totalStock,
           },
+          type: 'single',
         };
       }),
     );
@@ -307,15 +311,22 @@ export class MyBagService {
           isAvailable,
           borrowDate: formatDateToYYYYMMDD(item.borrowDate),
           returnDate: formatDateToYYYYMMDD(item.returnDate),
+          type: 'set',
         };
       }),
     );
 
+    const equipmentEntity = [
+      ...formattedEquipmentItems,
+      ...formattedEquipmentSetItems,
+    ].toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+    const { equipmentItems, equipmentSetItems, ...bagData } = updateBag;
+
     return {
-      ...updateBag,
+      ...bagData,
       equipmentCount: equimpentItemSum + equipmentSetCount,
-      equipmentItems: formattedEquipmentItems,
-      equipmentSetItems: formattedEquipmentSetItems,
+      equipmentEntity,
       labItems: formattedLabItems,
     };
   }

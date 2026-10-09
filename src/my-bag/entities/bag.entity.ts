@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiPropertyOptional,
+  getSchemaPath,
+} from '@nestjs/swagger';
 
 export class EquipmentInBagEntity {
   @ApiProperty({ example: 'eq-001' })
@@ -101,6 +106,16 @@ export class BagEquipmentSetItemEntity {
   @ApiProperty({ example: '2024-01-03' })
   returnDate: string;
 
+  @ApiProperty({
+    example: 'set',
+    enum: ['single', 'set'],
+    description: 'ประเภทรายการ',
+  })
+  type: string;
+
+  @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
+  createdAt: Date;
+
   @ApiProperty({ type: EquipmentSetInBagEntity })
   equipmentSet: EquipmentSetInBagEntity;
 }
@@ -121,11 +136,21 @@ export class BagEquipmentItemEntity {
   @ApiProperty({ example: true })
   isSelected: boolean;
 
-  @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
+  @ApiProperty({ example: '2024-01-01' })
   borrowDate: string;
 
-  @ApiProperty({ example: '2024-01-03T00:00:00.000Z' })
+  @ApiProperty({ example: '2024-01-03' })
   returnDate: string;
+
+  @ApiProperty({
+    example: 'single',
+    enum: ['single', 'set'],
+    description: 'ประเภทรายการ',
+  })
+  type: string;
+
+  @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
+  createdAt: Date;
 
   @ApiProperty({ type: EquipmentInBagEntity })
   equipment: EquipmentInBagEntity;
@@ -150,10 +175,14 @@ export class BagLabItemEntity {
   @ApiProperty({ example: true })
   isSelected: boolean;
 
+  @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
+  createdAt: Date;
+
   @ApiProperty({ type: LaboratoryInBagEntity })
   laboratory: LaboratoryInBagEntity;
 }
 
+@ApiExtraModels(BagEquipmentItemEntity, BagEquipmentSetItemEntity)
 export class BorrowBagEntity {
   @ApiProperty({ example: 'bag-001' })
   id: string;
@@ -176,11 +205,18 @@ export class BorrowBagEntity {
   @ApiProperty({ example: 1 })
   equipmentCount: number;
 
-  @ApiProperty({ type: [BagEquipmentItemEntity] })
-  equipmentItems: BagEquipmentItemEntity[];
-
-  @ApiProperty({ type: [BagEquipmentSetItemEntity] })
-  equipmentSetItems: BagEquipmentSetItemEntity[];
+  @ApiProperty({
+    description:
+      'รายการอุปกรณ์ทั้งหมดในกระเป๋า (ทั้งชิ้นเดี่ยวและเซ็ต) เรียงตามเวลา',
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(BagEquipmentItemEntity) },
+        { $ref: getSchemaPath(BagEquipmentSetItemEntity) },
+      ],
+    },
+  })
+  equipmentEntity: (BagEquipmentItemEntity | BagEquipmentSetItemEntity)[];
 
   @ApiProperty({ type: [BagLabItemEntity] })
   labItems: BagLabItemEntity[];

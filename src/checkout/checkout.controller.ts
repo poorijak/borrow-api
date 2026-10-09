@@ -20,7 +20,11 @@ export class CheckoutController {
       type: 'object',
       required: ['fullName', 'studentId', 'phone', 'email', 'idCardImage'],
       properties: {
-        userId: { type: 'string', example: 'user-uuid-001', description: 'รหัสผู้ใช้ (ถ้าไม่ส่งจะใช้จาก JWT)' },
+        userId: {
+          type: 'string',
+          example: 'user-uuid-001',
+          description: 'รหัสผู้ใช้ (ถ้าไม่ส่งจะใช้จาก JWT)',
+        },
         fullName: { type: 'string', example: 'สมศักดิ์ รักเรียน' },
         studentId: { type: 'string', example: '64010123' },
         phone: { type: 'string', example: '0812345678' },
