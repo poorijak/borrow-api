@@ -10,6 +10,7 @@ import { PrismaService } from 'prisma/prisma.service';
 import { RedisService } from '@/redis/redis.service';
 import { MyBagGateway } from '@/my-bag/my-bag.gateway';
 import { MailProducer } from '@/queue/producers/mail.producer';
+import { randomInt } from 'crypto';
 
 type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   include: {
@@ -62,12 +63,7 @@ export class CheckoutService {
         throw new BadRequestException('กรุณาเลือกรายการที่ต้องการยืม');
       }
 
-      const request = await this.createBorrowRequest(
-        tx,
-        data,
-        userBag,
-        userId,
-      );
+      const request = await this.createBorrowRequest(tx, data, userBag, userId);
       requestId = request.id;
 
       await this.deleteEquipmentItems(userBag.id, tx);
@@ -301,6 +297,7 @@ export class CheckoutService {
     return await tx.borrowRequest.create({
       data: {
         userId: userId,
+        requestCode: await this.generateUniqueRequestCode(tx),
         fullName: userInfo.fullName,
         email: userInfo.email,
         studentId: userInfo.studentId,
@@ -387,5 +384,24 @@ export class CheckoutService {
     return await this.prisma.borrowRequest.findMany({
       where: { userId },
     });
+  }
+
+  async generateUniqueRequestCode(
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
+    let isUnique = false;
+    let code = '';
+    while (!isUnique) {
+      const randomNum = randomInt(1000000, 9999999);
+      code = `CMM-${randomNum}`;
+
+      const existing = await tx.borrowRequest.findUnique({
+        where: { requestCode: code },
+      });
+
+      if (!existing) isUnique = true;
+    }
+
+    return code;
   }
 }

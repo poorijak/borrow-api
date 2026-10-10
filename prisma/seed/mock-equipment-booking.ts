@@ -89,6 +89,7 @@ async function main() {
   await prisma.borrowRequest.create({
     data: {
       id: MOCK_REQUEST_ID,
+      requestCode: 'CMM-1000001',
       userId: 'mock-user-student-01',
       fullName: 'นักศึกษา ทดสอบระบบ',
       studentId: '64010099',

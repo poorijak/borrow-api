@@ -338,6 +338,7 @@ model BagLabItem {
 
 model BorrowRequest {
   id             String        @id @default(uuid())
+  requestCode    String        @unique
   userId         String
   fullName       String
   studentId      String
