@@ -11,6 +11,7 @@ import { formatDateToYYYYMMDD } from 'src/common/libs/formater/format.date';
 import { LaboratoryService } from 'src/laboratory/laboratory.service';
 import { EquipmentService } from 'src/equipment/equipment.service';
 import { MyBagGateway } from './my-bag.gateway';
+import { BorrowBagEntity } from './entities/bag.entity';
 
 type BagItemType = 'equipment' | 'lab' | 'equipmentSet';
 
@@ -46,12 +47,17 @@ export class MyBagService {
     }
     const myBag = await this.getMyBag(user.id);
 
+    if (!myBag) {
+      throw new NotFoundException('ไม่พบกระเป๋าของผู้ใช้');
+    }
+
     if (equipmentSetId) {
       if (!startDate || !endDate) {
         throw new BadRequestException('กรุณาระบุวันที่เริ่มใช้งานกับวันที่คืน');
       }
 
       await this.createEquipmentSet(
+        myBag,
         myBag!.id,
         equipmentSetId,
         startDate,
@@ -63,6 +69,7 @@ export class MyBagService {
         throw new BadRequestException('กรุณาระบุวันที่เริ่มใช้งานกับวันที่คืน');
       }
       await this.upsertEquipmentItem(
+        myBag,
         myBag!.id,
         equipmentId,
         startDate,
@@ -332,6 +339,7 @@ export class MyBagService {
   }
 
   async createEquipmentSet(
+    bag: BorrowBagEntity,
     bagId: string,
     equipmentSetId: string,
     borrowDate: Date,
@@ -374,6 +382,37 @@ export class MyBagService {
       (item) => item.equipmentId,
     );
 
+    const newBorrowDate = new Date(borrowDate);
+    const newReturnDate = new Date(returnDate);
+
+    const overlapEquipmentIdsInBag = new Set(
+      bag.equipmentEntity
+        .filter((item) => {
+          const itemBorrow = new Date(item.borrowDate);
+          const itemReturn = new Date(item.returnDate);
+
+          return itemBorrow <= newReturnDate && itemReturn >= newBorrowDate;
+        })
+        .flatMap((item) => {
+          if ('equipmentId' in item) {
+            return [item.equipmentId];
+          }
+          return item.equipmentSet.equipmentSetItems.map(
+            (set) => set.equipment.id,
+          );
+        }),
+    );
+
+    const duplicateItem = existingSet.equipmentSetItems.find((item) =>
+      overlapEquipmentIdsInBag.has(item.equipmentId),
+    );
+
+    if (duplicateItem) {
+      throw new BadRequestException(
+        `ไม่สามารถเพิ่มเซ็ตนี้ได้ เนื่องจากอุปกรณ์ "${duplicateItem.equipment.title}" มีอยู่ในกระเป๋าแล้วในช่วงเวลาที่เลือก`,
+      );
+    }
+
     const conflictBookings = await this.prisma.equipmentBooking.findMany({
       where: {
         equipmentId: { in: equipmentIds },
@@ -410,19 +449,57 @@ export class MyBagService {
   }
 
   async upsertEquipmentItem(
+    bag: BorrowBagEntity,
     bagId: string,
     equipmentId: string,
     borrowDate: Date,
     returnDate: Date,
   ) {
+    const existingEquipment = await this.prisma.equipment.findUnique({
+      where: { id: equipmentId },
+    });
+
+    if (!existingEquipment) {
+      throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
+    }
+
     const totalStock = await this.equipmentService.getTotalStock(equipmentId);
+
+    const newBorrowDate = new Date(borrowDate);
+    const newReturnDate = new Date(returnDate);
+
+    const overlapEquipmentIdsInBag = new Set(
+      bag.equipmentEntity
+        .filter((item) => {
+          const itemBorrow = new Date(item.borrowDate);
+          const itemReturn = new Date(item.returnDate);
+
+          return itemBorrow <= newReturnDate && itemReturn >= newBorrowDate;
+        })
+        .flatMap((item) => {
+          if ('equipmentSet' in item) {
+            return item.equipmentSet.equipmentSetItems.map(
+              (s) => s.equipment.id,
+            );
+          }
+
+          return [];
+        }),
+    );
+
+    if (overlapEquipmentIdsInBag.has(equipmentId)) {
+      throw new BadRequestException(
+        `ไม่สามารถเพิ่มอุปกรณ์ "${existingEquipment.title}" ได้ เนื่องจากมีอุปกรณ์นี้อยู่ในเซ็ตที่คุณเลือกแล้วในช่วงเวลาดังกล่าว`,
+      );
+    }
 
     const currentItem = await this.prisma.bagEquipmentItem.findFirst({
       where: {
         equipmentId,
-        bagId: bagId,
+        bagId,
+        borrowDate,
+        returnDate,
       },
-      include: { equipment: true },
     });
 
     const currentCount = currentItem?.itemCount || 0;

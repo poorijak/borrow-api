@@ -35,8 +35,8 @@ export class LaboratoryInBagEntity {
   @ApiProperty({ example: 'https://cdn.example.com/lab.jpg' })
   image: string;
 
-  @ApiProperty({ example: true })
-  status: boolean;
+  @ApiPropertyOptional({ example: true })
+  status?: boolean;
 }
 
 export class EquipmentSetItemEquipmentEntity {
@@ -68,8 +68,11 @@ export class EquipmentSetInBagEntity {
   @ApiProperty({ example: 'เซ็ตถ่ายภาพ Portrait มืออาชีพ' })
   title: string;
 
-  @ApiPropertyOptional({ example: 'ชุดอุปกรณ์ถ่ายภาพบุคคลระดับโปร' })
-  description?: string;
+  @ApiPropertyOptional({
+    example: 'ชุดอุปกรณ์ถ่ายภาพบุคคลระดับโปร',
+    nullable: true,
+  })
+  description?: string | null;
 
   @ApiProperty({ example: 'CMM_image/Set-Bundler/SET_PHOTO_1.webp' })
   mainImage: string;
@@ -175,6 +178,9 @@ export class BagLabItemEntity {
   @ApiProperty({ example: true })
   isSelected: boolean;
 
+  @ApiProperty({ example: false, description: 'สถานะไม่ว่าง/ชนเวลา' })
+  status: boolean;
+
   @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
   createdAt: Date;
 
@@ -194,10 +200,10 @@ export class BorrowBagEntity {
   totalQty: number;
 
   @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
-  createdAt: string;
+  createdAt: Date | string;
 
   @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
-  updatedAt: string;
+  updatedAt: Date | string;
 
   @ApiProperty({ example: 'user-001' })
   userId: string;
