@@ -75,6 +75,8 @@ export interface EquipmentRequestItem {
   quantity: number;
   equipmentId: string; // เพิ่มฟิลด์ ID
   equipment: EquipmentItem; // ข้อมูลอุปกรณ์สำหรับแสดงผลใน PDF
+  borrowDate?: Date;
+  returnDate?: Date;
 }
 
 export interface LabBookingDetail {

@@ -1,0 +1,5 @@
+-- RenameIndex
+ALTER INDEX "EquipmentRequestItem_detailId_equipmentId_borrowDate_returnDate" RENAME TO "EquipmentRequestItem_detailId_equipmentId_borrowDate_return_key";
+
+-- RenameIndex
+ALTER INDEX "EquipmentSetRequestItem_detailId_equipmentSetId_borrowDate_retu" RENAME TO "EquipmentSetRequestItem_detailId_equipmentSetId_borrowDate__key";

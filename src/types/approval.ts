@@ -1,9 +1,4 @@
-import {
-  EqStatus,
-  EquipmentStatus,
-  LabStatus,
-  RequestStatus,
-} from './checkout';
+import { EquipmentStatus, LabStatus, RequestStatus } from './checkout';
 import { EquipmentItem } from './equipment';
 import { Laboratory } from './laboratory';
 import { LaboratorySortType } from './params';
@@ -14,7 +9,6 @@ export interface FindRequestApprovalResponse {
   labDetail: LabDetailApproval | null;
 }
 
-// ข้อมูลพื้นฐานของผู้ยืม
 export interface BorrowRequestApproval {
   id: string;
   userId: string;
@@ -39,16 +33,16 @@ export interface EquipmentDetailApproval {
   subjectId: string;
   purpose: string;
   teacherId: string;
-  additionalItems: string;
-  borrowDate: string;
-  returnDate: string;
+  additionalItems?: string | null;
   status: EquipmentStatus;
-  equipmentRequestItems: EquipmentRequestItemApproval[];
+  equipmentEntity: any[];
 }
 
 export interface EquipmentRequestItemApproval {
   quantity: number;
   equipment: EquipmentItem;
+  borrowDate?: Date;
+  returnDate?: Date;
 }
 
 // รายละเอียดห้องแล็บ

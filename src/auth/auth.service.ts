@@ -1,10 +1,15 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { googleUser } from './types/auth';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from 'src/user/user.service';
 import { AccountService } from 'src/user/account.service';
 import { jwtPayload } from '@/types';
 import { randomUUID } from 'crypto';
+import { PrismaService } from 'prisma/prisma.service';
 
 type loginToken = {
   accessToken: string;
@@ -18,6 +23,7 @@ export class AuthService {
     { accessToken: string; refreshToken: string; expiresAt: number }
   >();
   constructor(
+    private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly userService: UserService,
     private readonly accountService: AccountService,
@@ -143,5 +149,25 @@ export class AuthService {
       path: '/',
       maxAge: type === 'access' ? 1000 * 60 * 30 : 1000 * 60 * 60 * 24 * 30,
     };
+  }
+
+  async getToken(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('ไม่พบผู้ใช้');
+    }
+
+    const payload = {
+      sub: user.id,
+      role: user.role,
+      email: user.email,
+    };
+
+    return await this.jwt.signAsync(payload);
   }
 }

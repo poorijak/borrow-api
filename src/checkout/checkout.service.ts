@@ -165,17 +165,23 @@ export class CheckoutService {
     const createEquipmentRequestItem: {
       equipmentId: string;
       quantity: number;
+      borrowDate: Date;
+      returnDate: Date;
     }[] = [];
 
     const createEquipmentSetRequestItem: {
       equipmentSetId: string;
       quantity: number;
+      borrowDate: Date;
+      returnDate: Date;
     }[] = [];
 
     selectedEquipment.forEach((eq) => {
       createEquipmentRequestItem.push({
         equipmentId: eq.equipmentId,
         quantity: eq.itemCount,
+        borrowDate: new Date(eq.borrowDate),
+        returnDate: new Date(eq.returnDate),
       });
     });
 
@@ -183,8 +189,12 @@ export class CheckoutService {
       createEquipmentSetRequestItem.push({
         equipmentSetId: set.equipmentSetId,
         quantity: set.itemCount,
+        borrowDate: new Date(set.borrowDate),
+        returnDate: new Date(set.returnDate),
       });
     });
+
+    console.log(createEquipmentRequestItem, createEquipmentSetRequestItem);
 
     const bookingToCreate: {
       equipmentId: string;

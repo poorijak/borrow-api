@@ -15,9 +15,12 @@ import type { Request as ExpressRequest, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { UserService } from 'src/user/user.service';
 import { googleUser } from './types/auth';
-import { AuthUser } from '@/types';
-import { ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AuthUser, ROLES } from '@/types';
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BaseUserEntity } from 'src/user/entities/user.entity';
+import { GetTokenDto, GetTokenResponseEntity } from './entities/auth.entity';
+import { Roles } from '@/common/decorators/role.decorator';
+import { Role } from '@/admin/role.enum';
 
 type GoogleRequest = ExpressRequest & {
   user: googleUser;
@@ -136,5 +139,18 @@ export class AuthController {
     res.clearCookie('refreshToken', { ...options, maxAge: 0 });
 
     return { success: true };
+  }
+
+  @Roles(Role.ADMIN)
+  @Post('token')
+  @ApiOperation({ summary: 'Generate access token by userId (Dev/Test)' })
+  @ApiResponse({
+    status: 201,
+    description: 'Access token generated successfully',
+    type: GetTokenResponseEntity,
+  })
+  async getToken(@Body() dto: GetTokenDto): Promise<GetTokenResponseEntity> {
+    const accessToken = await this.authService.getToken(dto.userId);
+    return { accessToken };
   }
 }

@@ -12,6 +12,7 @@ import { UserService } from 'src/user/user.service';
 import { UpdateApprovalDto } from './dto/update-approval.dto';
 import { AuthUser } from '@/types';
 import { CourseService } from 'src/course/course.service';
+import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
 
 type payloadType = {
   requestId: string;
@@ -82,7 +83,7 @@ export class ApprovalService {
       throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงข้อมูลของคำขอนี้');
     }
 
-    const equipmentDetail = equipmentDetailId
+    const equipmentDetailData = equipmentDetailId
       ? await this.prisma.equipmentDetail.findUnique({
           where: { id: equipmentDetailId },
           select: {
@@ -94,21 +95,47 @@ export class ApprovalService {
             status: true,
             equipmentRequestItems: {
               select: {
+                id: true,
+                detailId: true,
+                equipmentId: true,
                 quantity: true,
+                borrowDate: true,
+                returnDate: true,
                 equipment: true,
               },
             },
-            equipmentBookings: {
+            equipmentSetRequestItems: {
               select: {
-                bookingDate: true,
+                id: true,
+                detailId: true,
+                equipmentSetId: true,
+                quantity: true,
+                borrowDate: true,
                 returnDate: true,
+                equipmentSet: {
+                  select: {
+                    id: true,
+                    title: true,
+                    mainImage: true,
+                    equipmentSetItems: {
+                      select: {
+                        quantity: true,
+                        equipment: {
+                          select: {
+                            id: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
         })
       : null;
 
-    const labDetail = labDetailId
+    const labDetailData = labDetailId
       ? await this.prisma.labBookingDetail.findUnique({
           where: { id: labDetailId },
           select: {
@@ -139,34 +166,54 @@ export class ApprovalService {
         : 'ไม่พบข้อมูลรายวิชา';
     };
 
+    const formatEquipmentDetail = async () => {
+      if (!equipmentDetailData) return null;
+
+      const { equipmentRequestItems, equipmentSetRequestItems, ...detail } =
+        equipmentDetailData;
+
+      const { equipmentEntity } = await generateEquipmentEntity({
+        prisma: this.prisma,
+        equipmentItems: equipmentRequestItems.map((item) => ({
+          ...item,
+          itemCount: item.quantity,
+        })),
+        equipmentSetItems: equipmentSetRequestItems.map((item) => ({
+          ...item,
+          itemCount: item.quantity,
+        })),
+      });
+
+      return {
+        ...detail,
+        subjectDetail: await getSubjectLabel(detail.subjectId),
+        equipmentEntity,
+      };
+    };
+
+    const equipmentDetail = await formatEquipmentDetail();
+
+    const labDetail = labDetailData
+      ? {
+          ...labDetailData,
+          subjectDetail: await getSubjectLabel(labDetailData.subjectId),
+          labBookings: labDetailData.labBookings.map((b) => ({
+            ...b,
+            bookingDate: formatDateThaiFull(b.bookingDate),
+          })),
+        }
+      : null;
+
+    const {
+      equipmentDetail: _ed,
+      labBookingDetails: _ld,
+      ...requestData
+    } = request;
+
     return {
-      request,
-      equipmentDetail: equipmentDetail
-        ? {
-            ...equipmentDetail,
-            borrowDate: equipmentDetail.equipmentBookings[0]
-              ? formatDateThaiFull(
-                  equipmentDetail.equipmentBookings[0].bookingDate,
-                )
-              : '',
-            returnDate: equipmentDetail.equipmentBookings[0]
-              ? formatDateThaiFull(
-                  equipmentDetail.equipmentBookings[0].returnDate,
-                )
-              : '',
-            subjectDetail: await getSubjectLabel(equipmentDetail.subjectId),
-          }
-        : null,
-      labDetail: labDetail
-        ? {
-            ...labDetail,
-            subjectDetail: await getSubjectLabel(labDetail.subjectId),
-            labBookings: labDetail?.labBookings.map((labBooking) => ({
-              ...labBooking,
-              bookingDate: formatDateThaiFull(labBooking.bookingDate),
-            })),
-          }
-        : null,
+      request: requestData,
+      equipmentDetail,
+      labDetail,
     };
   }
 

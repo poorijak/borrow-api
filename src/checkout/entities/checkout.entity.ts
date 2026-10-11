@@ -9,6 +9,12 @@ export class EquipmentRequestItemDto {
 
   @ApiProperty({ example: 'eq-001' })
   equipmentId: string;
+
+  @ApiProperty({ example: '2026-10-11T00:00:00.000Z' })
+  borrowDate: Date;
+
+  @ApiProperty({ example: '2026-10-14T00:00:00.000Z' })
+  returnDate: Date;
 }
 
 export class EquipmentItemDetailEntity {

@@ -12,6 +12,7 @@ import { LaboratoryService } from 'src/laboratory/laboratory.service';
 import { EquipmentService } from 'src/equipment/equipment.service';
 import { MyBagGateway } from './my-bag.gateway';
 import { BorrowBagEntity } from './entities/bag.entity';
+import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
 
 type BagItemType = 'equipment' | 'lab' | 'equipmentSet';
 
@@ -58,7 +59,7 @@ export class MyBagService {
 
       await this.createEquipmentSet(
         myBag,
-        myBag!.id,
+        myBag.id,
         equipmentSetId,
         startDate,
         endDate,
@@ -70,7 +71,7 @@ export class MyBagService {
       }
       await this.upsertEquipmentItem(
         myBag,
-        myBag!.id,
+        myBag.id,
         equipmentId,
         startDate,
         endDate,
@@ -85,7 +86,7 @@ export class MyBagService {
       }
 
       const existingLab = await this.prisma.borrowBag.findUnique({
-        where: { id: myBag?.id },
+        where: { id: myBag.id },
         select: {
           labItems: { where: { labId } },
         },
@@ -109,7 +110,7 @@ export class MyBagService {
         const utcDate = new Date(startDate);
         utcDate.setUTCHours(0, 0, 0, 0);
 
-        await this.upsertLabItem(myBag!.id, labId, utcDate, slot);
+        await this.upsertLabItem(myBag.id, labId, utcDate, slot);
       } catch (error) {
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -251,82 +252,11 @@ export class MyBagService {
       }),
     );
 
-    const formattedEquipmentItems = await Promise.all(
-      updateBag.equipmentItems.map(async (item) => {
-        const totalStock = await this.equipmentService.getTotalStock(
-          item.equipmentId,
-        );
-        return {
-          ...item,
-          borrowDate: formatDateToYYYYMMDD(item.borrowDate),
-          returnDate: formatDateToYYYYMMDD(item.returnDate),
-          equipment: {
-            ...item.equipment,
-            totalStock,
-          },
-          type: 'single',
-        };
-      }),
-    );
-
-    const formattedEquipmentSetItems = await Promise.all(
-      updateBag.equipmentSetItems.map(async (item) => {
-        const equipmentIds = item.equipmentSet.equipmentSetItems.map(
-          (setEq) => setEq.equipment.id,
-        );
-
-        const conflictBookings = await this.prisma.equipmentBooking.findMany({
-          where: {
-            equipmentId: { in: equipmentIds },
-            status: { in: ['approved', 'picked_up'] },
-            bookingDate: { lte: item.returnDate },
-            returnDate: { gte: item.borrowDate },
-          },
-          select: { equipmentTagId: true },
-        });
-
-        const busyTagIds = new Set(
-          conflictBookings.map((b) => b.equipmentTagId),
-        );
-
-        const tags = await this.prisma.equipmentTag.findMany({
-          where: {
-            equipmentId: { in: equipmentIds },
-            status: 'available',
-          },
-          select: { id: true, equipmentId: true },
-        });
-
-        const freeTagsByEquipment = new Map<string, number>();
-        for (const tag of tags) {
-          if (!busyTagIds.has(tag.id)) {
-            freeTagsByEquipment.set(
-              tag.equipmentId,
-              (freeTagsByEquipment.get(tag.equipmentId) || 0) + 1,
-            );
-          }
-        }
-
-        const isAvailable = item.equipmentSet.equipmentSetItems.every(
-          (setEq) =>
-            (freeTagsByEquipment.get(setEq.equipment.id) || 0) >=
-            setEq.quantity,
-        );
-
-        return {
-          ...item,
-          isAvailable,
-          borrowDate: formatDateToYYYYMMDD(item.borrowDate),
-          returnDate: formatDateToYYYYMMDD(item.returnDate),
-          type: 'set',
-        };
-      }),
-    );
-
-    const equipmentEntity = [
-      ...formattedEquipmentItems,
-      ...formattedEquipmentSetItems,
-    ].toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const { equipmentEntity } = await generateEquipmentEntity({
+      prisma: this.prisma,
+      equipmentItems: updateBag.equipmentItems,
+      equipmentSetItems: updateBag.equipmentSetItems,
+    });
 
     const { equipmentItems, equipmentSetItems, ...bagData } = updateBag;
 
@@ -371,6 +301,8 @@ export class MyBagService {
       where: {
         bagId,
         equipmentSetId: existingSet.id,
+        borrowDate: borrowDate,
+        returnDate: returnDate,
       },
     });
 
@@ -382,16 +314,16 @@ export class MyBagService {
       (item) => item.equipmentId,
     );
 
-    const newBorrowDate = new Date(borrowDate);
-    const newReturnDate = new Date(returnDate);
+    const newBorrowDateStr = formatDateToYYYYMMDD(borrowDate);
+    const newReturnDateStr = formatDateToYYYYMMDD(returnDate);
 
-    const overlapEquipmentIdsInBag = new Set(
+    const duplicateEquipmentIdsInBag = new Set(
       bag.equipmentEntity
         .filter((item) => {
-          const itemBorrow = new Date(item.borrowDate);
-          const itemReturn = new Date(item.returnDate);
-
-          return itemBorrow <= newReturnDate && itemReturn >= newBorrowDate;
+          return (
+            item.borrowDate === newBorrowDateStr &&
+            item.returnDate === newReturnDateStr
+          );
         })
         .flatMap((item) => {
           if ('equipmentId' in item) {
@@ -404,12 +336,12 @@ export class MyBagService {
     );
 
     const duplicateItem = existingSet.equipmentSetItems.find((item) =>
-      overlapEquipmentIdsInBag.has(item.equipmentId),
+      duplicateEquipmentIdsInBag.has(item.equipmentId),
     );
 
     if (duplicateItem) {
       throw new BadRequestException(
-        `ไม่สามารถเพิ่มเซ็ตนี้ได้ เนื่องจากอุปกรณ์ "${duplicateItem.equipment.title}" มีอยู่ในกระเป๋าแล้วในช่วงเวลาที่เลือก`,
+        `ไม่สามารถเพิ่มเซ็ตนี้ได้ เนื่องจากอุปกรณ์ "${duplicateItem.equipment.title}" มีอยู่ในกระเป๋าแล้วในวันเดียวกัน`,
       );
     }
 
@@ -465,16 +397,16 @@ export class MyBagService {
 
     const totalStock = await this.equipmentService.getTotalStock(equipmentId);
 
-    const newBorrowDate = new Date(borrowDate);
-    const newReturnDate = new Date(returnDate);
+    const newBorrowDateStr = formatDateToYYYYMMDD(borrowDate);
+    const newReturnDateStr = formatDateToYYYYMMDD(returnDate);
 
-    const overlapEquipmentIdsInBag = new Set(
+    const duplicateSetEquipmentIdsInBag = new Set(
       bag.equipmentEntity
         .filter((item) => {
-          const itemBorrow = new Date(item.borrowDate);
-          const itemReturn = new Date(item.returnDate);
-
-          return itemBorrow <= newReturnDate && itemReturn >= newBorrowDate;
+          return (
+            item.borrowDate === newBorrowDateStr &&
+            item.returnDate === newReturnDateStr
+          );
         })
         .flatMap((item) => {
           if ('equipmentSet' in item) {
@@ -487,9 +419,9 @@ export class MyBagService {
         }),
     );
 
-    if (overlapEquipmentIdsInBag.has(equipmentId)) {
+    if (duplicateSetEquipmentIdsInBag.has(equipmentId)) {
       throw new BadRequestException(
-        `ไม่สามารถเพิ่มอุปกรณ์ "${existingEquipment.title}" ได้ เนื่องจากมีอุปกรณ์นี้อยู่ในเซ็ตที่คุณเลือกแล้วในช่วงเวลาดังกล่าว`,
+        `ไม่สามารถเพิ่มอุปกรณ์ "${existingEquipment.title}" ได้ เนื่องจากมีอุปกรณ์นี้อยู่ในเซ็ตที่คุณเลือกแล้วในวันเดียวกัน`,
       );
     }
 

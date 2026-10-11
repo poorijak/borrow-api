@@ -38,6 +38,8 @@ export interface EquipmentRequestItemDetail {
   detailId: string;
   equipmentId: string;
   quantity: number;
+  borrowDate: Date;
+  returnDate: Date;
   equipment: Equipment;
 }
 

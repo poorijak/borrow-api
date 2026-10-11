@@ -4,11 +4,22 @@ import { UpdateApprovalDto } from './dto/update-approval.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
 import type { AuthUser } from '@/types';
-import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { FindRequestApprovalResponseEntity } from './entities/approval.entity';
+import {
+  ApiBody,
+  ApiExtraModels,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  ApprovalEquipmentItemEntity,
+  ApprovalEquipmentSetItemEntity,
+  FindRequestApprovalResponseEntity,
+} from './entities/approval.entity';
 
 @ApiTags('Approval')
 @Controller('approval')
+@ApiExtraModels(ApprovalEquipmentItemEntity, ApprovalEquipmentSetItemEntity)
 export class ApprovalController {
   constructor(private readonly approvalService: ApprovalService) {}
 
