@@ -57,6 +57,7 @@ export class ApprovalService {
         phone: true,
         email: true,
         educationLevel: true,
+        requestCode: true,
         idCardImage: true,
         status: true,
         equipmentDetail: true,
@@ -93,7 +94,6 @@ export class ApprovalService {
             teacherId: true,
             additionalItems: true,
             status: true,
-            requestId: true,
             equipmentRequestItems: {
               select: {
                 id: true,
