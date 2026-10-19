@@ -93,6 +93,7 @@ export class ApprovalService {
             teacherId: true,
             additionalItems: true,
             status: true,
+            requestId: true,
             equipmentRequestItems: {
               select: {
                 id: true,
