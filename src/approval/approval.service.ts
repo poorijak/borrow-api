@@ -52,6 +52,7 @@ export class ApprovalService {
       select: {
         id: true,
         userId: true,
+        createdAt: true,
         fullName: true,
         studentId: true,
         phone: true,
@@ -167,6 +168,10 @@ export class ApprovalService {
         : 'ไม่พบข้อมูลรายวิชา';
     };
 
+    const getTeacherDetail = async (id: string) => {
+      return this.userService.findTeacher(id);
+    };
+
     const formatEquipmentDetail = async () => {
       if (!equipmentDetailData) return null;
 
@@ -187,6 +192,7 @@ export class ApprovalService {
 
       return {
         ...detail,
+        teacherDetail: await getTeacherDetail(detail.teacherId),
         subjectDetail: await getSubjectLabel(detail.subjectId),
         equipmentEntity,
       };
@@ -197,6 +203,7 @@ export class ApprovalService {
     const labDetail = labDetailData
       ? {
           ...labDetailData,
+          teacherDetail: await getTeacherDetail(labDetailData.teacherId),
           subjectDetail: await getSubjectLabel(labDetailData.subjectId),
           labBookings: labDetailData.labBookings.map((b) => ({
             ...b,
