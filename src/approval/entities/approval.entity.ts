@@ -94,9 +94,6 @@ export class ApprovalEquipmentItemEntity {
   @ApiProperty({ example: 1 })
   quantity: number;
 
-  @ApiProperty({ example: 1 })
-  itemCount: number;
-
   @ApiProperty({ example: '2026-10-11' })
   borrowDate: string;
 
@@ -128,9 +125,6 @@ export class ApprovalEquipmentSetItemEntity {
 
   @ApiProperty({ example: 1 })
   quantity: number;
-
-  @ApiProperty({ example: 1 })
-  itemCount: number;
 
   @ApiProperty({ example: '2026-10-11' })
   borrowDate: string;
@@ -181,7 +175,9 @@ export class EquipmentDetailApprovalEntity {
       ],
     },
   })
-  equipmentEntity: (ApprovalEquipmentItemEntity | ApprovalEquipmentSetItemEntity)[];
+  equipmentEntity: (
+    ApprovalEquipmentItemEntity | ApprovalEquipmentSetItemEntity
+  )[];
 }
 
 export class LabDetailApprovalEntity {

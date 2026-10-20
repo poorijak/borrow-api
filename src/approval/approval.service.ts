@@ -7,7 +7,11 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { RequestStatus } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
-import { formatDateThaiFull } from 'src/common/libs/formater/format.date';
+import {
+  formatDateThaiFull,
+  formatDateToDDMMYY,
+  formatDateToYYYYMMDD,
+} from 'src/common/libs/formater/format.date';
 import { UserService } from 'src/user/user.service';
 import { UpdateApprovalDto } from './dto/update-approval.dto';
 import { AuthUser } from '@/types';
@@ -180,14 +184,8 @@ export class ApprovalService {
 
       const { equipmentEntity } = await generateEquipmentEntity({
         prisma: this.prisma,
-        equipmentItems: equipmentRequestItems.map((item) => ({
-          ...item,
-          itemCount: item.quantity,
-        })),
-        equipmentSetItems: equipmentSetRequestItems.map((item) => ({
-          ...item,
-          itemCount: item.quantity,
-        })),
+        equipmentItems: equipmentRequestItems,
+        equipmentSetItems: equipmentSetRequestItems,
       });
 
       return {
@@ -212,6 +210,7 @@ export class ApprovalService {
         }
       : null;
 
+    const formatCreatedAt = formatDateToDDMMYY(request.createdAt);
     const {
       equipmentDetail: _ed,
       labBookingDetails: _ld,
@@ -219,7 +218,10 @@ export class ApprovalService {
     } = request;
 
     return {
-      request: requestData,
+      request: {
+        ...requestData,
+        createdAt: formatCreatedAt,
+      },
       equipmentDetail,
       labDetail,
     };

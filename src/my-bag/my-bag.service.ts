@@ -254,8 +254,14 @@ export class MyBagService {
 
     const { equipmentEntity } = await generateEquipmentEntity({
       prisma: this.prisma,
-      equipmentItems: updateBag.equipmentItems,
-      equipmentSetItems: updateBag.equipmentSetItems,
+      equipmentItems: updateBag.equipmentItems.map((item) => ({
+        ...item,
+        quantity: item.itemCount,
+      })),
+      equipmentSetItems: updateBag.equipmentSetItems.map((item) => ({
+        ...item,
+        quantity: item.itemCount,
+      })),
     });
 
     const { equipmentItems, equipmentSetItems, ...bagData } = updateBag;

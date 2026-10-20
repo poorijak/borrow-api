@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'prisma/prisma.service';
-import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
+import {
+  formatDateThaiFull,
+  formatDateToDDMMYY,
+} from 'src/common/libs/formater/format.date';
 import { GetRequestsQueryDto } from './dto/requestDto';
 import { EquipmentStatus, LabStatus, Prisma } from '@prisma/client';
 import { CourseService } from 'src/course/course.service';
 import { UserService } from 'src/user/user.service';
+import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
 
 @Injectable()
 export class RequestService {
@@ -37,18 +41,83 @@ export class RequestService {
   async getRequestById(requestId: string) {
     const request = await this.prisma.borrowRequest.findUnique({
       where: { id: requestId },
-      include: {
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        fullName: true,
+        studentId: true,
+        phone: true,
+        email: true,
+        educationLevel: true,
+        requestCode: true,
+        idCardImage: true,
+        status: true,
         equipmentDetail: {
-          include: {
+          select: {
+            id: true,
+            subjectId: true,
+            purpose: true,
+            teacherId: true,
+            additionalItems: true,
+            status: true,
             equipmentRequestItems: {
-              include: { equipment: true },
+              select: {
+                id: true,
+                detailId: true,
+                equipmentId: true,
+                quantity: true,
+                borrowDate: true,
+                returnDate: true,
+                equipment: true,
+              },
+            },
+            equipmentSetRequestItems: {
+              select: {
+                id: true,
+                detailId: true,
+                equipmentSetId: true,
+                quantity: true,
+                borrowDate: true,
+                returnDate: true,
+                equipmentSet: {
+                  select: {
+                    id: true,
+                    title: true,
+                    mainImage: true,
+                    equipmentSetItems: {
+                      select: {
+                        quantity: true,
+                        equipment: {
+                          select: {
+                            id: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
         labBookingDetails: {
-          include: {
+          select: {
+            id: true,
+            subjectId: true,
+            teacherId: true,
+            usageDetails: true,
+            memberNames: true,
+            status: true,
             labBookings: {
-              include: { laboratory: true },
+              select: {
+                id: true,
+                bookingDate: true,
+                slot: true,
+                status: true,
+                laboratoryId: true,
+                laboratory: true,
+              },
             },
           },
         },
@@ -59,38 +128,65 @@ export class RequestService {
       throw new NotFoundException('ไม่พบคำขอนี้');
     }
 
-    const isEquipment = request.equipmentDetail;
-    const isLab = request.labBookingDetails;
+    const equipmentDetailData = request.equipmentDetail;
+    const labDetailData = request.labBookingDetails;
 
-    const getCourse = async (subjectId?: string) => {
-      if (!subjectId) {
-        return;
-      }
-      return await this.courseService.findById(subjectId);
+    const getSubjectLabel = async (id: string) => {
+      const course = await this.courseService.findById(id);
+      return course
+        ? { code: course.code, label: course.label }
+        : 'ไม่พบข้อมูลรายวิชา';
     };
 
-    const getInstrutor = async (instrutorId?: string) => {
-      if (!instrutorId) return;
+    const getTeacherDetail = (id: string) => this.userService.findTeacher(id);
 
-      return await this.userService.findTeacher(instrutorId);
+    const formatEquipmentDetail = async () => {
+      if (!equipmentDetailData) return null;
+
+      const { equipmentRequestItems, equipmentSetRequestItems, ...detail } =
+        equipmentDetailData;
+
+      const { equipmentEntity } = await generateEquipmentEntity({
+        prisma: this.prisma,
+        equipmentItems: equipmentRequestItems,
+        equipmentSetItems: equipmentSetRequestItems,
+      });
+
+      return {
+        ...detail,
+        teacherDetail: await getTeacherDetail(detail.teacherId),
+        subjectDetail: await getSubjectLabel(detail.subjectId),
+        equipmentEntity,
+      };
     };
+
+    const equipmentDetail = await formatEquipmentDetail();
+
+    const labDetail = labDetailData
+      ? {
+          ...labDetailData,
+          teacherDetail: await getTeacherDetail(labDetailData.teacherId),
+          subjectDetail: await getSubjectLabel(labDetailData.subjectId),
+          labBookings: labDetailData.labBookings.map((b) => ({
+            ...b,
+            bookingDate: formatDateThaiFull(b.bookingDate),
+          })),
+        }
+      : null;
+
+    const {
+      equipmentDetail: _ed,
+      labBookingDetails: _ld,
+      ...requestData
+    } = request;
 
     return {
-      ...request,
-      equipmentDetail: isEquipment
-        ? {
-            ...request.equipmentDetail,
-            course: await getCourse(request.equipmentDetail?.subjectId),
-            teacher: await getInstrutor(request.equipmentDetail?.teacherId),
-          }
-        : null,
-      labBookingDetails: isLab
-        ? {
-            ...request.labBookingDetails,
-            course: await getCourse(request.labBookingDetails?.subjectId),
-            teacher: await getInstrutor(request.labBookingDetails?.teacherId),
-          }
-        : null,
+      request: {
+        ...requestData,
+        createdAt: formatDateToDDMMYY(request.createdAt),
+      },
+      equipmentDetail,
+      labDetail,
     };
   }
 

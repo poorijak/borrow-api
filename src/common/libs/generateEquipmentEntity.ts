@@ -6,7 +6,7 @@ export interface BaseEquipmentItem {
   equipmentId: string;
   borrowDate: Date | string;
   returnDate: Date | string;
-  itemCount?: number;
+  quantity: number;
   equipment: any;
   createdAt?: Date | string;
 }
@@ -14,7 +14,7 @@ export interface BaseEquipmentItem {
 export interface BaseEquipmentSetItem {
   borrowDate: Date | string;
   returnDate: Date | string;
-  itemCount?: number;
+  quantity: number;
   equipmentSet: {
     equipmentSetItems: {
       quantity?: number;
@@ -114,7 +114,7 @@ export const generateEquipmentEntity = async <
     ).length;
     return {
       ...item,
-      isAvailable: availableQty >= (item.itemCount || 1),
+      isAvailable: availableQty >= (item.quantity || 1),
       availableQty,
       borrowDate: formatDateToYYYYMMDD(borrowDate),
       returnDate: formatDateToYYYYMMDD(returnDate),
@@ -135,7 +135,7 @@ export const generateEquipmentEntity = async <
         borrowDate,
         returnDate,
       );
-      const requiredQty = (setEq.quantity || 1) * (item.itemCount || 1);
+      const requiredQty = (setEq.quantity || 1) * (item.quantity || 1);
       return availableQty >= requiredQty;
     });
     return {
