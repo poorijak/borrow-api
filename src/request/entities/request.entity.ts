@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { EquipmentStatus, LabStatus, RequestStatus } from '@prisma/client';
 
 export class SubjectInfo {
   @ApiProperty({ example: 'subj-01' })
@@ -17,13 +18,31 @@ export class TeacherInfo {
 }
 
 export class BorrowRequestTableItemEntity {
+  @ApiProperty({ example: 'CMM-4394590' })
+  requestCode: string;
+
+  @ApiProperty({ example: 'student@example.com' })
+  email: string;
+
+  @ApiProperty({ example: '0812345678' })
+  phone: string;
+
+  @ApiProperty({ example: '2026-10-21T00:00:00.000Z' })
+  updatedAt: string;
+
+  @ApiProperty({ example: 1792540800000 })
+  createdAtTimestamp: number;
+
   @ApiProperty({ example: 'req-001' })
   id: string;
 
   @ApiProperty({ example: 'pending_teacher' })
   status: string;
 
-  @ApiProperty({ example: 'equipment', enum: ['equipment', 'lab'] })
+  @ApiProperty({
+    example: 'ยืมอุปกรณ์',
+    enum: ['ยืมอุปกรณ์ , จองห้อง', 'ยืมอุปกรณ์', 'จองห้อง', 'ไม่ระบุ'],
+  })
   requestType: string;
 
   @ApiProperty({ example: 'สมศักดิ์ รักเรียน' })
@@ -32,14 +51,11 @@ export class BorrowRequestTableItemEntity {
   @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
   createdAt: string;
 
-  @ApiProperty({ type: SubjectInfo })
-  subject: SubjectInfo;
+  @ApiProperty({ type: () => PaginatedEquipmentDetailEntity, nullable: true })
+  equipmentDetail: PaginatedEquipmentDetailEntity | null;
 
-  @ApiProperty({ type: TeacherInfo })
-  teacher: TeacherInfo;
-
-  @ApiProperty({ example: 'ใช้ถ่ายทำโปรเจกต์จบ' })
-  purpose: string;
+  @ApiProperty({ type: () => PaginatedLabDetailEntity, nullable: true })
+  labDetail: PaginatedLabDetailEntity | null;
 }
 
 export class RequestMetaEntity {
@@ -59,4 +75,103 @@ export class BorrowRequestResponse {
 
   @ApiProperty({ type: RequestMetaEntity })
   meta: RequestMetaEntity;
+}
+
+export class RequestDetailBaseEntity {
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  updatedAt: Date;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  id: string;
+  @ApiProperty({ type: String, format: 'uuid' })
+  requestId: string;
+  @ApiProperty({ type: String, format: 'uuid' })
+  subjectId: string;
+  @ApiProperty({ type: String, format: 'uuid' })
+  teacherId: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  teacherApprovedAt: Date | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  teacherRejectedAt: Date | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  staffApprovedAt: Date | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  staffRejectedAt: Date | null;
+  @ApiProperty({ type: String, nullable: true })
+  staffId: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  rejectReason: string | null;
+}
+
+export class RequestEquipmentDetailEntity extends RequestDetailBaseEntity {
+  @ApiProperty({ enum: EquipmentStatus, enumName: 'EquipmentStatus' })
+  status: EquipmentStatus;
+  @ApiProperty({ example: 'ใช้ถ่ายทำโปรเจกต์' })
+  purpose: string;
+  @ApiProperty({ type: String, nullable: true })
+  additionalItems: string | null;
+}
+
+export class RequestLabBookingDetailEntity extends RequestDetailBaseEntity {
+  @ApiProperty({ enum: LabStatus, enumName: 'LabStatus' })
+  status: LabStatus;
+  @ApiProperty({ example: 'ใช้ทำงานกลุ่ม' })
+  usageDetails: string;
+  @ApiProperty({ example: 'สมชาย, สมศรี' })
+  memberNames: string;
+}
+
+export class RequestListItemEntity {
+  @ApiProperty({ type: String, format: 'uuid' })
+  id: string;
+  @ApiProperty({ type: String, format: 'uuid' })
+  userId: string;
+  @ApiProperty({ example: 'CMM-4394590' })
+  requestCode: string;
+  @ApiProperty({ example: 'สมชาย ใจดี' })
+  fullName: string;
+  @ApiProperty({ example: '66080500229' })
+  studentId: string;
+  @ApiProperty({ example: '0812345678' })
+  phone: string;
+  @ApiProperty({ example: 'student@example.com' })
+  email: string;
+  @ApiProperty({ example: 'ปริญญาตรี' })
+  educationLevel: string;
+  @ApiProperty({ example: 'student-cards/card.webp' })
+  idCardImage: string;
+  @ApiProperty({ enum: RequestStatus, enumName: 'RequestStatus' })
+  status: RequestStatus;
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt: Date;
+  @ApiProperty({ type: String, format: 'date-time' })
+  updatedAt: Date;
+  @ApiProperty({ type: () => RequestEquipmentDetailEntity, nullable: true })
+  equipmentDetail: RequestEquipmentDetailEntity | null;
+  @ApiProperty({ type: () => RequestLabBookingDetailEntity, nullable: true })
+  labBookingDetails: RequestLabBookingDetailEntity | null;
+}
+
+export class RequestListResponse {
+  @ApiProperty({ type: () => [RequestListItemEntity] })
+  request: RequestListItemEntity[];
+}
+
+export class PaginatedEquipmentDetailEntity extends RequestEquipmentDetailEntity {
+  @ApiProperty({ type: () => SubjectInfo })
+  subject: SubjectInfo;
+
+  @ApiProperty({ type: () => TeacherInfo })
+  teacher: TeacherInfo;
+}
+
+export class PaginatedLabDetailEntity extends RequestLabBookingDetailEntity {
+  @ApiProperty({ type: () => SubjectInfo })
+  subject: SubjectInfo;
+
+  @ApiProperty({ type: () => TeacherInfo })
+  teacher: TeacherInfo;
 }

@@ -9,6 +9,7 @@ import { EquipmentStatus, LabStatus, Prisma } from '@prisma/client';
 import { CourseService } from 'src/course/course.service';
 import { UserService } from 'src/user/user.service';
 import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
+import { RequestListResponse } from './entities/request.entity';
 
 @Injectable()
 export class RequestService {
@@ -23,19 +24,33 @@ export class RequestService {
     take?: number;
     where?: Prisma.BorrowRequestWhereInput;
     orderBy?: Prisma.BorrowRequestOrderByWithRelationInput;
-  }) {
+  }): Promise<RequestListResponse> {
     const { skip, take, where, orderBy } = params;
 
-    return await this.prisma.borrowRequest.findMany({
+    const request = await this.prisma.borrowRequest.findMany({
       skip,
       take,
       where,
       orderBy: orderBy || { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        fullName: true,
+        studentId: true,
+        phone: true,
+        updatedAt: true,
+        email: true,
+        educationLevel: true,
+        requestCode: true,
+        idCardImage: true,
+        status: true,
         equipmentDetail: true,
         labBookingDetails: true,
       },
     });
+
+    return { request };
   }
 
   async getRequestById(requestId: string) {
@@ -56,6 +71,8 @@ export class RequestService {
         equipmentDetail: {
           select: {
             id: true,
+            createdAt: true,
+            updatedAt: true,
             subjectId: true,
             purpose: true,
             teacherId: true,
@@ -104,6 +121,8 @@ export class RequestService {
         labBookingDetails: {
           select: {
             id: true,
+            createdAt: true,
+            updatedAt: true,
             subjectId: true,
             teacherId: true,
             usageDetails: true,
@@ -214,7 +233,6 @@ export class RequestService {
 
     const andConditions: Prisma.BorrowRequestWhereInput[] = [];
 
-    // 1. Search condition
     if (search) {
       andConditions.push({
         OR: [
@@ -224,7 +242,6 @@ export class RequestService {
       });
     }
 
-    // 2. Type condition
     if (type === 'equipment') {
       andConditions.push({ equipmentDetail: { isNot: null } });
     } else if (type === 'lab') {
@@ -297,41 +314,58 @@ export class RequestService {
     ]);
 
     const data = await Promise.all(
-      requests.map(async (req) => {
+      requests.request.map(async (req) => {
         const isEquipment = !!req.equipmentDetail;
-        const detail = isEquipment
-          ? req.equipmentDetail
-          : req.labBookingDetails;
+        const hasLab = !!req.labBookingDetails;
+        const requestType =
+          isEquipment && hasLab
+            ? 'ยืมอุปกรณ์ , จองห้อง'
+            : isEquipment
+              ? 'ยืมอุปกรณ์'
+              : hasLab
+                ? 'จองห้อง'
+                : 'ไม่ระบุ';
 
-        let courseCode = 'ไม่ระบุ';
-        if (detail?.subjectId) {
-          const course = await this.courseService.findById(detail.subjectId);
-          courseCode = course?.code || 'ไม่พบวิชา';
-        }
-
-        let teacherName = 'ไม่ระบุ';
-        if (detail?.teacherId) {
-          const teacher = await this.userService.findTeacher(detail.teacherId);
-          teacherName = teacher?.name || 'ไม่พบอาจารย์';
-        }
+        const enrichDetail = async <
+          T extends { subjectId: string; teacherId: string },
+        >(
+          detail: T | null,
+        ) => {
+          if (!detail) return null;
+          const [course, teacher] = await Promise.all([
+            this.courseService.findById(detail.subjectId),
+            this.userService.findTeacher(detail.teacherId),
+          ]);
+          return {
+            ...detail,
+            subject: {
+              subjectId: detail.subjectId,
+              sujectCode: course?.code || 'ไม่พบวิชา',
+            },
+            teacher: {
+              teacherId: detail.teacherId,
+              teacherName: teacher?.name || 'ไม่พบอาจารย์',
+            },
+          };
+        };
+        const [equipmentDetail, labDetail] = await Promise.all([
+          enrichDetail(req.equipmentDetail),
+          enrichDetail(req.labBookingDetails),
+        ]);
 
         return {
           id: req.id,
-          status: detail?.status,
-          requestType: isEquipment ? 'ยืม / คืน อุปกรณ์' : 'จองห้องปฏิบัติการ',
+          requestCode: req.requestCode,
+          email: req.email,
+          phone: req.phone,
+          updatedAt: req.updatedAt.toISOString(),
+          createdAtTimestamp: req.createdAt.getTime(),
+          status: req.status,
+          requestType,
+          equipmentDetail,
+          labDetail,
           borrower: req.fullName,
           createdAt: formatDateToDDMMYY(req.createdAt),
-          subject: {
-            subjectId: detail?.subjectId,
-            sujectCode: courseCode,
-          },
-          teacher: {
-            teacherId: detail?.teacherId,
-            teacherName: teacherName,
-          },
-          purpose: isEquipment
-            ? req.equipmentDetail?.purpose
-            : req.labBookingDetails?.usageDetails,
         };
       }),
     );

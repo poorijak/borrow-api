@@ -382,6 +382,9 @@ model EquipmentDetail {
   equipmentBookings        EquipmentBooking[]
   equipmentSetRequestItems EquipmentSetRequestItem[]
 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([subjectId])
   @@index([teacherId])
   @@index([status])
@@ -408,6 +411,9 @@ model LabBookingDetail {
   staffRejectedAt DateTime?
 
   labBookings LabBooking[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([subjectId])
   @@index([status])
