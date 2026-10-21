@@ -9,12 +9,21 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MyBagService } from './my-bag.service';
-import { AddToBagDto } from './dto/create-my-bag.dto';
+import {
+  AddEquipmentSetItemsToBagDto,
+  AddToBagDto,
+} from './dto/create-my-bag.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';
 import { Role } from 'src/admin/role.enum';
-import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { BorrowBagEntity } from './entities/bag.entity';
 import { GetUser } from 'src/common/guards/getUser';
 import type { AuthUser } from '@/types';
@@ -35,6 +44,33 @@ export class MyBagController {
   addToCart(@Body() body: AddToBagDto, @GetUser() user: AuthUser) {
     const targetUserId = body.userId ?? user.userId;
     return this.myBagService.addtoBag(targetUserId, body);
+  }
+
+  @Post('equipment-set/items')
+  @ApiOperation({
+    description:
+      'เพิ่มอุปกรณ์แต่ละชนิดในเซ็ตอย่างละ 1 ชิ้น หากมีรายการเดิมในช่วงวันเดียวกันจะเพิ่มจำนวนอีก 1 ตรวจสอบ tag ที่ว่างตลอดช่วงยืม–คืนก่อนบันทึกทั้งหมดใน transaction',
+  })
+  @ApiBody({ type: AddEquipmentSetItemsToBagDto })
+  @ApiResponse({
+    status: 201,
+    type: BorrowBagEntity,
+    description:
+      'เพิ่มรายการสำเร็จ คืนข้อมูลกระเป๋าที่อัปเดตแล้ว และส่ง event bag:updated',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'ข้อมูลไม่ถูกต้อง ไม่พบผู้ใช้หรือเซ็ต สต็อกไม่พอในช่วงวันที่เลือก หรือซ้ำกับอุปกรณ์ในเซ็ตที่อยู่ในกระเป๋าช่วงวันเดียวกัน',
+  })
+  @ApiResponse({ status: 401, description: 'ไม่มี JWT หรือ JWT ไม่ถูกต้อง' })
+  @ApiResponse({ status: 403, description: 'ไม่มีสิทธิ์เข้าถึง endpoint' })
+  @ApiResponse({ status: 404, description: 'ไม่พบกระเป๋าหรืออุปกรณ์ในระบบ' })
+  addEquipmentSetItemsToBag(
+    @Body() body: AddEquipmentSetItemsToBagDto,
+    @GetUser() user: AuthUser,
+  ) {
+    return this.myBagService.addEquipmentSetItemsToBag(body, user.userId);
   }
 
   @Get('me')

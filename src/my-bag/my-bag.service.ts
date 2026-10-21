@@ -3,7 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AddToBagDto } from './dto/create-my-bag.dto';
+import {
+  AddEquipmentSetItemsToBagDto,
+  AddToBagDto,
+} from './dto/create-my-bag.dto';
 import { PrismaService } from 'prisma/prisma.service';
 import { UserService } from 'src/user/user.service';
 import { Prisma, TimeSlot } from '@prisma/client';
@@ -126,6 +129,150 @@ export class MyBagService {
     this.bagGateway.notifyBagUpdated(targetUserId);
 
     return this.getMyBag(targetUserId);
+  }
+
+  async addEquipmentSetItemsToBag(
+    body: AddEquipmentSetItemsToBagDto,
+    userId: string,
+  ) {
+    const targetUserId = body.userId ?? userId;
+    const user = await this.userService.findOne({ id: targetUserId });
+
+    if (!user) {
+      throw new BadRequestException('ไม่พบผู้ใช้');
+    }
+
+    const myBag = await this.getMyBag(user.id);
+
+    if (!myBag) {
+      throw new NotFoundException('ไม่พบกระเป๋าของผู้ใช้');
+    }
+
+    const equipmentSet = await this.prisma.equipmentSet.findUnique({
+      where: {
+        id: body.equipmentSetId,
+      },
+      select: {
+        equipmentSetItems: {
+          select: {
+            equipmentId: true,
+          },
+        },
+      },
+    });
+
+    if (!equipmentSet) {
+      throw new BadRequestException('ไม่พบเซ็ตอุปกรณ์นี้');
+    }
+
+    const equipmentIds = [
+      ...new Set(
+        equipmentSet.equipmentSetItems.map((item) => item.equipmentId),
+      ),
+    ];
+    const borrowDate = body.startDate;
+    const returnDate = body.endDate;
+    const borrowDateStr = formatDateToYYYYMMDD(borrowDate);
+    const returnDateStr = formatDateToYYYYMMDD(returnDate);
+    const duplicateSetEquipmentIds = new Set(
+      myBag.equipmentEntity
+        .filter(
+          (item) =>
+            item.borrowDate === borrowDateStr &&
+            item.returnDate === returnDateStr,
+        )
+        .flatMap((item) =>
+          'equipmentSet' in item
+            ? item.equipmentSet.equipmentSetItems.map(
+                (entry) => entry.equipment.id,
+              )
+            : [],
+        ),
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      const [equipments, bagItems] = await Promise.all([
+        tx.equipment.findMany({
+          where: { id: { in: equipmentIds } },
+          select: {
+            id: true,
+            title: true,
+            _count: {
+              select: {
+                equipmentTags: {
+                  where: {
+                    status: 'available',
+                    equipmentBookings: {
+                      none: {
+                        status: { in: ['approved', 'picked_up'] },
+                        bookingDate: { lte: returnDate },
+                        returnDate: { gte: borrowDate },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        tx.bagEquipmentItem.findMany({
+          where: {
+            bagId: myBag.id,
+            equipmentId: { in: equipmentIds },
+            borrowDate,
+            returnDate,
+          },
+          select: { equipmentId: true, itemCount: true },
+        }),
+      ]);
+      const equipmentMap = new Map(equipments.map((item) => [item.id, item]));
+      const bagItemMap = new Map(
+        bagItems.map((item) => [item.equipmentId, item]),
+      );
+
+      for (const equipmentId of equipmentIds) {
+        const equipment = equipmentMap.get(equipmentId);
+        if (!equipment) throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
+        if (duplicateSetEquipmentIds.has(equipmentId)) {
+          throw new BadRequestException(
+            `ไม่สามารถเพิ่มอุปกรณ์ "${equipment.title}" ได้ เนื่องจากมีอุปกรณ์นี้อยู่ในเซ็ตที่คุณเลือกแล้วในวันเดียวกัน`,
+          );
+        }
+        const availableStock = equipment._count.equipmentTags;
+        const currentCount = bagItemMap.get(equipmentId)?.itemCount ?? 0;
+        if (currentCount + 1 > availableStock) {
+          throw new BadRequestException(
+            `อุปกรณ์ในสต็อกไม่เพียงพอในช่วงวันที่เลือก (คงเหลือ ${availableStock})`,
+          );
+        }
+      }
+
+      for (const equipmentId of equipmentIds) {
+        await tx.bagEquipmentItem.upsert({
+          where: {
+            bagId_equipmentId_borrowDate_returnDate: {
+              bagId: myBag.id,
+              equipmentId,
+              borrowDate,
+              returnDate,
+            },
+          },
+          update: { itemCount: { increment: 1 } },
+          create: {
+            bagId: myBag.id,
+            equipmentId,
+            borrowDate,
+            returnDate,
+            itemCount: 1,
+            isSelected: false,
+          },
+        });
+      }
+    });
+
+    const updatedBag = await this.getMyBag(targetUserId);
+    this.bagGateway.notifyBagUpdated(targetUserId);
+    return updatedBag;
   }
 
   async syncBagTotals(bagId: string) {
