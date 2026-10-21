@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { EquipmentStatus, LabStatus, RequestStatus } from '@prisma/client';
 
 export class SubjectInfo {
@@ -160,7 +160,22 @@ export class RequestListResponse {
   request: RequestListItemEntity[];
 }
 
-export class PaginatedEquipmentDetailEntity extends RequestEquipmentDetailEntity {
+export class PaginatedEquipmentDetailEntity extends OmitType(
+  RequestEquipmentDetailEntity,
+  ['createdAt', 'updatedAt'] as const,
+) {
+  @ApiProperty({
+    type: String,
+    description: 'วันที่สร้าง จัดรูปแบบด้วย formatDateToDDMMYY',
+  })
+  createdAt: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'วันที่แก้ไข จัดรูปแบบด้วย formatDateToDDMMYY',
+  })
+  updatedAt: string;
+
   @ApiProperty({ type: () => SubjectInfo })
   subject: SubjectInfo;
 
@@ -168,7 +183,22 @@ export class PaginatedEquipmentDetailEntity extends RequestEquipmentDetailEntity
   teacher: TeacherInfo;
 }
 
-export class PaginatedLabDetailEntity extends RequestLabBookingDetailEntity {
+export class PaginatedLabDetailEntity extends OmitType(
+  RequestLabBookingDetailEntity,
+  ['createdAt', 'updatedAt'] as const,
+) {
+  @ApiProperty({
+    type: String,
+    description: 'วันที่สร้าง จัดรูปแบบด้วย formatDateToDDMMYY',
+  })
+  createdAt: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'วันที่แก้ไข จัดรูปแบบด้วย formatDateToDDMMYY',
+  })
+  updatedAt: string;
+
   @ApiProperty({ type: () => SubjectInfo })
   subject: SubjectInfo;
 

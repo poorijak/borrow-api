@@ -1,3 +1,4 @@
+import { RequestGateway } from '@/request/request.gateway';
 import {
   BadRequestException,
   Injectable,
@@ -34,6 +35,7 @@ export class CheckoutService {
     private readonly redis: RedisService,
     private readonly myBagSocket: MyBagGateway,
     private readonly mailProducer: MailProducer,
+    private readonly requestGateway: RequestGateway,
   ) {}
 
   async checkout(data: BorrowValues, currentUser: AuthUser) {
@@ -74,6 +76,7 @@ export class CheckoutService {
     this.myBagSocket.notifyBagUpdated(userId);
 
     if (requestId) {
+      this.requestGateway.notifyRequestUpdated(requestId);
       await this.mailProducer.addSendEmailJob(requestId);
     }
     return { success: true, requestId };

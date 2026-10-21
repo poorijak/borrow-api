@@ -327,7 +327,12 @@ export class RequestService {
                 : 'ไม่ระบุ';
 
         const enrichDetail = async <
-          T extends { subjectId: string; teacherId: string },
+          T extends {
+            subjectId: string;
+            teacherId: string;
+            createdAt: Date;
+            updatedAt: Date;
+          },
         >(
           detail: T | null,
         ) => {
@@ -336,8 +341,11 @@ export class RequestService {
             this.courseService.findById(detail.subjectId),
             this.userService.findTeacher(detail.teacherId),
           ]);
+
           return {
             ...detail,
+            createdAt: formatDateToDDMMYY(detail.createdAt),
+            updatedAt: formatDateToDDMMYY(detail.updatedAt),
             subject: {
               subjectId: detail.subjectId,
               sujectCode: course?.code || 'ไม่พบวิชา',

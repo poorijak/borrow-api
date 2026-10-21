@@ -1,3 +1,5 @@
+import { ApprovalGateway } from './approval.gateway';
+import { RequestGateway } from '@/request/request.gateway';
 import {
   ForbiddenException,
   Injectable,
@@ -31,6 +33,8 @@ export class ApprovalService {
     private readonly jwt: JwtService,
     private readonly userService: UserService,
     private readonly courseService: CourseService,
+    private readonly approvalGateway: ApprovalGateway,
+    private readonly requestGateway: RequestGateway,
   ) {}
   async findRequest(token: string, currentUser: AuthUser) {
     let payload: payloadType;
@@ -241,7 +245,7 @@ export class ApprovalService {
 
     const { requestId } = payload;
 
-    return await this.prisma.$transaction(async (tx) => {
+    const updatedRequest = await this.prisma.$transaction(async (tx) => {
       if ((type as string) === 'equipment') {
         const request = await this.prisma.equipmentDetail.findUnique({
           where: { requestId },
@@ -369,5 +373,9 @@ export class ApprovalService {
         },
       });
     });
+
+    this.approvalGateway.notifyApprovalUpdated(updatedRequest.id);
+    this.requestGateway.notifyRequestUpdated(updatedRequest.id);
+    return updatedRequest;
   }
 }
