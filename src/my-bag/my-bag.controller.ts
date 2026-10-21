@@ -49,7 +49,7 @@ export class MyBagController {
   @Post('equipment-set/items')
   @ApiOperation({
     description:
-      'เพิ่มอุปกรณ์แต่ละชนิดในเซ็ตอย่างละ 1 ชิ้น หากมีรายการเดิมในช่วงวันเดียวกันจะเพิ่มจำนวนอีก 1 ตรวจสอบ tag ที่ว่างตลอดช่วงยืม–คืนก่อนบันทึกทั้งหมดใน transaction',
+      'เพิ่มอุปกรณ์แต่ละชนิดตาม quantity ที่กำหนดในเซ็ต หากมีรายการเดิมในช่วงวันเดียวกันจะเพิ่มจำนวนตาม quantity ตรวจสอบ tag ที่ว่างตลอดช่วงยืม–คืนก่อนบันทึกทั้งหมดใน transaction',
   })
   @ApiBody({ type: AddEquipmentSetItemsToBagDto })
   @ApiResponse({

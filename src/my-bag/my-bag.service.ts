@@ -156,6 +156,7 @@ export class MyBagService {
         equipmentSetItems: {
           select: {
             equipmentId: true,
+            quantity: true,
           },
         },
       },
@@ -165,11 +166,10 @@ export class MyBagService {
       throw new BadRequestException('ไม่พบเซ็ตอุปกรณ์นี้');
     }
 
-    const equipmentIds = [
-      ...new Set(
-        equipmentSet.equipmentSetItems.map((item) => item.equipmentId),
-      ),
-    ];
+    const equipmentSetItemsMap = new Map(
+      equipmentSet.equipmentSetItems.map((item) => [item.equipmentId, item]),
+    );
+    const equipmentIds = [...equipmentSetItemsMap.keys()];
     const borrowDate = body.startDate;
     const returnDate = body.endDate;
     const borrowDateStr = formatDateToYYYYMMDD(borrowDate);
@@ -230,7 +230,7 @@ export class MyBagService {
         bagItems.map((item) => [item.equipmentId, item]),
       );
 
-      for (const equipmentId of equipmentIds) {
+      for (const [equipmentId, { quantity }] of equipmentSetItemsMap) {
         const equipment = equipmentMap.get(equipmentId);
         if (!equipment) throw new NotFoundException('ไม่พบอุปกรณ์นี้ในระบบ');
         if (duplicateSetEquipmentIds.has(equipmentId)) {
@@ -240,14 +240,14 @@ export class MyBagService {
         }
         const availableStock = equipment._count.equipmentTags;
         const currentCount = bagItemMap.get(equipmentId)?.itemCount ?? 0;
-        if (currentCount + 1 > availableStock) {
+        if (currentCount + quantity > availableStock) {
           throw new BadRequestException(
             `อุปกรณ์ในสต็อกไม่เพียงพอในช่วงวันที่เลือก (คงเหลือ ${availableStock})`,
           );
         }
       }
 
-      for (const equipmentId of equipmentIds) {
+      for (const [equipmentId, { quantity }] of equipmentSetItemsMap) {
         await tx.bagEquipmentItem.upsert({
           where: {
             bagId_equipmentId_borrowDate_returnDate: {
@@ -257,13 +257,13 @@ export class MyBagService {
               returnDate,
             },
           },
-          update: { itemCount: { increment: 1 } },
+          update: { itemCount: { increment: quantity } },
           create: {
             bagId: myBag.id,
             equipmentId,
             borrowDate,
             returnDate,
-            itemCount: 1,
+            itemCount: quantity,
             isSelected: false,
           },
         });
