@@ -1,11 +1,23 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { RequestGateway } from './request.gateway';
+import { ApproveRequestDto } from './dto/approve-request.dto';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'prisma/prisma.service';
 import {
   formatDateThaiFull,
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
 import { GetRequestsQueryDto } from './dto/requestDto';
-import { EquipmentStatus, LabStatus, Prisma } from '@prisma/client';
+import {
+  EquipmentStatus,
+  LabStatus,
+  Prisma,
+  RequestStatus,
+} from '@prisma/client';
 import { CourseService } from 'src/course/course.service';
 import { UserService } from 'src/user/user.service';
 import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
@@ -17,7 +29,114 @@ export class RequestService {
     private readonly prisma: PrismaService,
     private readonly courseService: CourseService,
     private readonly userService: UserService,
+    private readonly requestGateway: RequestGateway,
   ) {}
+
+  async approveRequest(
+    requestId: string,
+    staffId: string,
+    { type, status, remark }: ApproveRequestDto,
+  ) {
+    if (!['equipment', 'laboratory', 'lab'].includes(type)) {
+      throw new BadRequestException('ประเภทคำขอไม่ถูกต้อง');
+    }
+
+    if (!['approved', 'rejected'].includes(status)) {
+      throw new BadRequestException(
+        'สถานะต้องเป็น approved หรือ rejected เท่านั้น',
+      );
+    }
+    if (
+      status === 'rejected' &&
+      (typeof remark !== 'string' || !remark.trim())
+    ) {
+      throw new BadRequestException('กรุณาระบุเหตุผลการปฏิเสธ');
+    }
+    const isApproved = status === 'approved';
+
+    const updatedRequest = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "BorrowRequest" WHERE "id" = ${requestId} FOR UPDATE`;
+      const request = await tx.borrowRequest.findUnique({
+        where: { id: requestId },
+        include: { equipmentDetail: true, labBookingDetails: true },
+      });
+      if (!request) throw new NotFoundException('ไม่พบคำขอนี้');
+      const isEquipment = type === 'equipment';
+      const detail = isEquipment
+        ? request.equipmentDetail
+        : request.labBookingDetails;
+      if (!detail)
+        throw new NotFoundException('ไม่พบรายละเอียดคำขอประเภทที่เลือก');
+      if (detail.status !== 'pending_staff') {
+        throw new ConflictException(
+          'จัดการได้เฉพาะคำขอที่รอเจ้าหน้าที่อนุมัติ',
+        );
+      }
+      const now = new Date();
+      if (isEquipment) {
+        await tx.equipmentDetail.update({
+          where: { requestId },
+          data: {
+            status,
+            staffId,
+            staffApprovedAt: isApproved ? now : null,
+            staffRejectedAt: isApproved ? null : now,
+            rejectReason: isApproved ? null : remark!.trim(),
+            equipmentBookings: {
+              updateMany: { where: {}, data: { status } },
+            },
+          },
+        });
+      } else {
+        await tx.labBookingDetail.update({
+          where: { requestId },
+          data: {
+            status,
+            staffId,
+            staffApprovedAt: isApproved ? now : null,
+            staffRejectedAt: isApproved ? null : now,
+            rejectReason: isApproved ? null : remark!.trim(),
+            labBookings: {
+              updateMany: { where: {}, data: { status } },
+            },
+          },
+        });
+      }
+      const statuses = [
+        ...(request.equipmentDetail
+          ? [isEquipment ? status : request.equipmentDetail.status]
+          : []),
+        ...(request.labBookingDetails
+          ? [isEquipment ? request.labBookingDetails.status : status]
+          : []),
+      ];
+      let parentStatus: RequestStatus;
+      if (statuses.every((childStatus) => childStatus === 'approved')) {
+        parentStatus = RequestStatus.approved;
+      } else if (statuses.some((childStatus) => childStatus === 'approved')) {
+        parentStatus = RequestStatus.partially_approved;
+      } else if (
+        statuses.some((childStatus) => childStatus === 'pending_staff')
+      ) {
+        parentStatus = RequestStatus.pending_staff;
+      } else if (statuses.every((childStatus) => childStatus === 'rejected')) {
+        parentStatus = RequestStatus.rejected;
+      } else if (
+        statuses.some((childStatus) => childStatus === 'pending_teacher')
+      ) {
+        parentStatus = RequestStatus.pending_teacher;
+      } else {
+        parentStatus = request.status;
+      }
+      return tx.borrowRequest.update({
+        where: { id: requestId },
+        data: { status: parentStatus },
+        include: { equipmentDetail: true, labBookingDetails: true },
+      });
+    });
+    this.requestGateway.notifyRequestUpdated(requestId);
+    return updatedRequest;
+  }
 
   async getRequests(params: {
     skip?: number;

@@ -1,10 +1,28 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { ApproveRequestDto } from './dto/approve-request.dto';
+import { RoleGuard } from '@/common/guards/role.guard';
+import { Roles } from '@/common/decorators/role.decorator';
+import { Role } from '@/admin/role.enum';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { RequestService } from './request.service';
 import { GetRequestsQueryDto } from './dto/requestDto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
-import type { User } from '@/types';
-import { ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { AuthUser, User } from '@/types';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { BorrowRequestResponse } from './entities/request.entity';
 
 @ApiTags('Request')
@@ -31,6 +49,38 @@ export class RequestController {
   })
   findMyRequests(@GetUser() user: User, @Query() query: GetRequestsQueryDto) {
     return this.requestService.getMyPaginatedRequests(user.id, query);
+  }
+
+  @Patch(':id/approve')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'id', description: 'รหัส request หลัก' })
+  @ApiBody({ type: ApproveRequestDto })
+  @ApiResponse({
+    status: 200,
+    description:
+      'บันทึก approved หรือ rejected พร้อม staffId, staffApprovedAt/staffRejectedAt และ rejectReason แล้วคำนวณสถานะ parent ตาม detail ทั้งหมด',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'ประเภทหรือสถานะไม่ถูกต้อง หรือไม่ได้ระบุ remark เมื่อปฏิเสธ',
+  })
+  @ApiResponse({ status: 401, description: 'กรุณาเข้าสู่ระบบ' })
+  @ApiResponse({ status: 403, description: 'เฉพาะ admin หรือ moderator' })
+  @ApiResponse({
+    status: 404,
+    description: 'ไม่พบ request หรือ detail ที่เลือก',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'detail ไม่ได้อยู่ในสถานะ pending_staff',
+  })
+  approveRequest(
+    @Param('id') id: string,
+    @Body() body: ApproveRequestDto,
+    @GetUser() user: AuthUser,
+  ) {
+    return this.requestService.approveRequest(id, user.userId, body);
   }
 
   @Get(':id')

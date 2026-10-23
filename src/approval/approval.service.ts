@@ -245,6 +245,8 @@ export class ApprovalService {
 
     const { requestId } = payload;
 
+    console.log(currentUser);
+
     const updatedRequest = await this.prisma.$transaction(async (tx) => {
       if ((type as string) === 'equipment') {
         const request = await this.prisma.equipmentDetail.findUnique({
