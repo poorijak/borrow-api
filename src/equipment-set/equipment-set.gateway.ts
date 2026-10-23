@@ -41,7 +41,7 @@ export class EquipmentSetGateway
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
-  notifyEquipmentSetUpdated(equipmentSetId: string) {
+  notifyEquipmentSetUpdated(equipmentSetId?: string) {
     this.server.emit('equipment-set:updated', {
       equipmentSetId,
       timeStamp: new Date().toISOString(),

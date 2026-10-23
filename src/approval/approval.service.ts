@@ -12,7 +12,6 @@ import { PrismaService } from 'prisma/prisma.service';
 import {
   formatDateThaiFull,
   formatDateToDDMMYY,
-  formatDateToYYYYMMDD,
 } from 'src/common/libs/formater/format.date';
 import { UserService } from 'src/user/user.service';
 import { UpdateApprovalDto } from './dto/update-approval.dto';

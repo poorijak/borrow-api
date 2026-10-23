@@ -8,6 +8,6 @@ import { LaboratoryGateway } from './laboratory.gateway';
   imports: [R2Module],
   controllers: [LaboratoryController],
   providers: [LaboratoryService, LaboratoryGateway],
-  exports: [LaboratoryService],
+  exports: [LaboratoryService, LaboratoryGateway],
 })
 export class LaboratoryModule {}

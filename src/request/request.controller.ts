@@ -16,13 +16,7 @@ import { GetRequestsQueryDto } from './dto/requestDto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
 import type { AuthUser, User } from '@/types';
-import {
-  ApiBody,
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowRequestResponse } from './entities/request.entity';
 
 @ApiTags('Request')

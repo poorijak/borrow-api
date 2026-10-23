@@ -41,7 +41,7 @@ export class LaboratoryGateway
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
-  notifyLaboratory(labId: string) {
+  notifyLaboratory(labId?: string) {
     this.server.emit('laboratory:updated', {
       labId,
       timeStamp: new Date().toISOString(),

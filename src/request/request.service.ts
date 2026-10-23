@@ -22,6 +22,9 @@ import { CourseService } from 'src/course/course.service';
 import { UserService } from 'src/user/user.service';
 import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
 import { RequestListResponse } from './entities/request.entity';
+import { EquipmentGateway } from '@/equipment/equipment.gateway';
+import { EquipmentSetGateway } from '@/equipment-set/equipment-set.gateway';
+import { LaboratoryGateway } from '@/laboratory/laboratory.gateway';
 
 @Injectable()
 export class RequestService {
@@ -30,6 +33,9 @@ export class RequestService {
     private readonly courseService: CourseService,
     private readonly userService: UserService,
     private readonly requestGateway: RequestGateway,
+    private readonly equpmentSocket: EquipmentGateway,
+    private readonly equipmentSetSocket: EquipmentSetGateway,
+    private readonly laboratorySocket: LaboratoryGateway,
   ) {}
 
   async approveRequest(
@@ -135,6 +141,12 @@ export class RequestService {
       });
     });
     this.requestGateway.notifyRequestUpdated(requestId);
+    if (type === 'equipment') {
+      this.equpmentSocket.notifyEquipmentUpdated();
+      this.equipmentSetSocket.notifyEquipmentSetUpdated();
+    } else {
+      this.laboratorySocket.notifyLaboratory();
+    }
     return updatedRequest;
   }
 
@@ -197,6 +209,15 @@ export class RequestService {
             teacherId: true,
             additionalItems: true,
             status: true,
+            equipmentBookings: {
+              select: {
+                equipmentId: true,
+                equipmentTagId: true,
+                bookingDate: true,
+                returnDate: true,
+                equipmentTag: true,
+              },
+            },
             equipmentRequestItems: {
               select: {
                 id: true,
@@ -284,10 +305,54 @@ export class RequestService {
       const { equipmentRequestItems, equipmentSetRequestItems, ...detail } =
         equipmentDetailData;
 
+      const getBookedTags = (
+        equipmentId: string,
+        borrowDate: Date,
+        returnDate: Date,
+      ) => {
+        const tags = detail.equipmentBookings
+          .filter(
+            (booking) =>
+              booking.equipmentId === equipmentId &&
+              booking.bookingDate.getTime() === borrowDate.getTime() &&
+              booking.returnDate.getTime() === returnDate.getTime(),
+          )
+          .map((booking) => booking.equipmentTag);
+        return [...new Map(tags.map((tag) => [tag.id, tag])).values()];
+      };
+
       const { equipmentEntity } = await generateEquipmentEntity({
         prisma: this.prisma,
-        equipmentItems: equipmentRequestItems,
-        equipmentSetItems: equipmentSetRequestItems,
+        equipmentItems: equipmentRequestItems.map((item) => ({
+          ...item,
+          equipment: {
+            ...item.equipment,
+            equipmentTags: getBookedTags(
+              item.equipmentId,
+              item.borrowDate,
+              item.returnDate,
+            ),
+          },
+        })),
+        equipmentSetItems: equipmentSetRequestItems.map((item) => ({
+          ...item,
+          equipmentSet: {
+            ...item.equipmentSet,
+            equipmentSetItems: item.equipmentSet.equipmentSetItems.map(
+              (setItem) => ({
+                ...setItem,
+                equipment: {
+                  ...setItem.equipment,
+                  equipmentTags: getBookedTags(
+                    setItem.equipment.id,
+                    item.borrowDate,
+                    item.returnDate,
+                  ),
+                },
+              }),
+            ),
+          },
+        })),
       });
 
       return {
