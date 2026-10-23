@@ -1,3 +1,4 @@
+import { RequestUsageDto } from './dto/request-usage.dto';
 import { ApproveRequestDto } from './dto/approve-request.dto';
 import { RoleGuard } from '@/common/guards/role.guard';
 import { Roles } from '@/common/decorators/role.decorator';
@@ -75,6 +76,55 @@ export class RequestController {
     @GetUser() user: AuthUser,
   ) {
     return this.requestService.approveRequest(id, user.userId, body);
+  }
+
+  @Patch(':id/usage')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'id', description: 'รหัส request หลัก' })
+  @ApiBody({
+    type: RequestUsageDto,
+    examples: {
+      startEquipment: {
+        summary: 'รับอุปกรณ์ไปใช้',
+        value: { type: 'equipment', action: 'start' },
+      },
+      completeEquipment: {
+        summary: 'คืนอุปกรณ์',
+        value: { type: 'equipment', action: 'complete' },
+      },
+      startLab: {
+        summary: 'เริ่มใช้ห้อง',
+        value: { type: 'laboratory', action: 'start' },
+      },
+      completeLab: {
+        summary: 'ใช้ห้องเสร็จ',
+        value: { type: 'laboratory', action: 'complete' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'คืน request หลักที่อัปเดตแล้ว พร้อม equipmentDetail และ labBookingDetails โดยสถานะ parent คำนวณจาก detail ทั้งหมด',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'type หรือ action ไม่ถูกต้อง ต้องใช้ action เป็น start หรือ complete',
+  })
+  @ApiResponse({ status: 401, description: 'กรุณาเข้าสู่ระบบ' })
+  @ApiResponse({ status: 403, description: 'เฉพาะ admin หรือ moderator' })
+  @ApiResponse({
+    status: 404,
+    description: 'ไม่พบ request หรือ detail ที่เลือก',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'สถานะปัจจุบันไม่สามารถเปลี่ยนตามการกระทำนี้ได้',
+  })
+  usageRequest(@Param('id') id: string, @Body() body: RequestUsageDto) {
+    return this.requestService.usageRequest(id, body);
   }
 
   @Get(':id')

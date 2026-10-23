@@ -132,6 +132,8 @@ export class ApprovalService {
                         equipment: {
                           select: {
                             id: true,
+                            title: true,
+                            mainImage: true,
                           },
                         },
                       },

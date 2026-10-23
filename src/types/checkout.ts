@@ -9,6 +9,7 @@ export const LabStatus = {
   APPROVED: 'approved',
   REJECTED: 'rejected',
   USED: 'used', //
+  COMPLETED: 'completed',
   NO_SHOW: 'no_show',
   EXPIRED: 'expired',
 } as const;

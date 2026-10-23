@@ -40,6 +40,7 @@ enum LabStatus {
   approved
   rejected
   used
+  completed
   no_show
   expired
 }

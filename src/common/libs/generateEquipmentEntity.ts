@@ -18,7 +18,7 @@ export interface BaseEquipmentSetItem {
   equipmentSet: {
     equipmentSetItems: {
       quantity?: number;
-      equipment: { id: string };
+      equipment: { id: string; title: string; mainImage: string };
     }[];
   };
   createdAt?: Date | string;

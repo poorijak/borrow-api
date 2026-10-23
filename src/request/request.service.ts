@@ -1,3 +1,4 @@
+import { RequestUsageDto } from './dto/request-usage.dto';
 import { RequestGateway } from './request.gateway';
 import { ApproveRequestDto } from './dto/approve-request.dto';
 import {
@@ -116,24 +117,7 @@ export class RequestService {
           ? [isEquipment ? request.labBookingDetails.status : status]
           : []),
       ];
-      let parentStatus: RequestStatus;
-      if (statuses.every((childStatus) => childStatus === 'approved')) {
-        parentStatus = RequestStatus.approved;
-      } else if (statuses.some((childStatus) => childStatus === 'approved')) {
-        parentStatus = RequestStatus.partially_approved;
-      } else if (
-        statuses.some((childStatus) => childStatus === 'pending_staff')
-      ) {
-        parentStatus = RequestStatus.pending_staff;
-      } else if (statuses.every((childStatus) => childStatus === 'rejected')) {
-        parentStatus = RequestStatus.rejected;
-      } else if (
-        statuses.some((childStatus) => childStatus === 'pending_teacher')
-      ) {
-        parentStatus = RequestStatus.pending_teacher;
-      } else {
-        parentStatus = request.status;
-      }
+      const parentStatus = this.resolveParentStatus(statuses, request.status);
       return tx.borrowRequest.update({
         where: { id: requestId },
         data: { status: parentStatus },
@@ -142,6 +126,129 @@ export class RequestService {
     });
     this.requestGateway.notifyRequestUpdated(requestId);
     if (type === 'equipment') {
+      this.equpmentSocket.notifyEquipmentUpdated();
+      this.equipmentSetSocket.notifyEquipmentSetUpdated();
+    } else {
+      this.laboratorySocket.notifyLaboratory();
+    }
+    return updatedRequest;
+  }
+
+  private resolveParentStatus(
+    statuses: string[],
+    currentStatus: RequestStatus,
+  ): RequestStatus {
+    if (
+      statuses.some((status) =>
+        ['picked_up', 'overDue', 'used'].includes(status),
+      )
+    ) {
+      return RequestStatus.in_progress;
+    }
+    const fulfilled = ['returned', 'completed'];
+    const closed = [...fulfilled, 'rejected', 'expired', 'no_show'];
+    if (statuses.some((status) => fulfilled.includes(status))) {
+      return statuses.every((status) => closed.includes(status))
+        ? RequestStatus.completed
+        : RequestStatus.in_progress;
+    }
+    if (statuses.length && statuses.every((status) => status === 'approved'))
+      return RequestStatus.approved;
+    if (statuses.some((status) => status === 'approved'))
+      return RequestStatus.partially_approved;
+    if (statuses.some((status) => status === 'pending_staff'))
+      return RequestStatus.pending_staff;
+    if (statuses.length && statuses.every((status) => status === 'rejected'))
+      return RequestStatus.rejected;
+    if (statuses.some((status) => status === 'pending_teacher'))
+      return RequestStatus.pending_teacher;
+    return currentStatus;
+  }
+
+  async usageRequest(requestId: string, body: RequestUsageDto) {
+    return this.updateRequestUsage(requestId, body);
+  }
+
+  private async updateRequestUsage(
+    requestId: string,
+    { type, action }: RequestUsageDto,
+  ) {
+    if (!['equipment', 'laboratory', 'lab'].includes(type)) {
+      throw new BadRequestException('ประเภทคำขอไม่ถูกต้อง');
+    }
+    if (!['start', 'complete'].includes(action)) {
+      throw new BadRequestException('action ต้องเป็น start หรือ complete');
+    }
+    const isEquipment = type === 'equipment';
+    const updatedRequest = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "BorrowRequest" WHERE "id" = ${requestId} FOR UPDATE`;
+      const request = await tx.borrowRequest.findUnique({
+        where: { id: requestId },
+        include: { equipmentDetail: true, labBookingDetails: true },
+      });
+      if (!request) throw new NotFoundException('ไม่พบคำขอนี้');
+      const detail = isEquipment
+        ? request.equipmentDetail
+        : request.labBookingDetails;
+      if (!detail)
+        throw new NotFoundException('ไม่พบรายละเอียดคำขอประเภทที่เลือก');
+      const allowedStatuses =
+        action === 'start'
+          ? ['approved']
+          : isEquipment
+            ? ['picked_up', 'overDue']
+            : ['used'];
+      if (!allowedStatuses.includes(detail.status)) {
+        throw new ConflictException(
+          `ไม่สามารถ${action === 'start' ? 'รับไปใช้' : 'คืนหรือบันทึกใช้เสร็จ'}จากสถานะ ${detail.status} ได้`,
+        );
+      }
+      let equipmentStatus = request.equipmentDetail?.status;
+      let labStatus = request.labBookingDetails?.status;
+      if (isEquipment) {
+        equipmentStatus =
+          action === 'start'
+            ? EquipmentStatus.picked_up
+            : EquipmentStatus.returned;
+        await tx.equipmentDetail.update({
+          where: { requestId },
+          data: {
+            status: equipmentStatus,
+            equipmentBookings: {
+              updateMany: {
+                where: { status: { in: allowedStatuses as EquipmentStatus[] } },
+                data: { status: equipmentStatus },
+              },
+            },
+          },
+        });
+      } else {
+        labStatus = action === 'start' ? LabStatus.used : LabStatus.completed;
+        await tx.labBookingDetail.update({
+          where: { requestId },
+          data: {
+            status: labStatus,
+            labBookings: {
+              updateMany: {
+                where: { status: { in: allowedStatuses as LabStatus[] } },
+                data: { status: labStatus },
+              },
+            },
+          },
+        });
+      }
+      const statuses: string[] = [
+        ...(equipmentStatus ? [equipmentStatus] : []),
+        ...(labStatus ? [labStatus] : []),
+      ];
+      return tx.borrowRequest.update({
+        where: { id: requestId },
+        data: { status: this.resolveParentStatus(statuses, request.status) },
+        include: { equipmentDetail: true, labBookingDetails: true },
+      });
+    });
+    this.requestGateway.notifyRequestUpdated(requestId);
+    if (isEquipment) {
       this.equpmentSocket.notifyEquipmentUpdated();
       this.equipmentSetSocket.notifyEquipmentSetUpdated();
     } else {
@@ -248,6 +355,8 @@ export class RequestService {
                         equipment: {
                           select: {
                             id: true,
+                            title: true,
+                            mainImage: true,
                           },
                         },
                       },
@@ -355,9 +464,11 @@ export class RequestService {
         })),
       });
 
+      const { equipmentBookings, ...detailData } = detail;
+
       return {
-        ...detail,
-        teacherDetail: await getTeacherDetail(detail.teacherId),
+        ...detailData,
+        teacherDetail: await getTeacherDetail(detailData.teacherId),
         subjectDetail: await getSubjectLabel(detail.subjectId),
         equipmentEntity,
       };
