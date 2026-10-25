@@ -11,5 +11,5 @@ export class GetLabAvailableQueryDto {
   @ApiProperty({ example: '2024-01-01', description: 'วันที่ใช้' })
   @Type(() => Date)
   @IsDate()
-  bookingDate: Date;
+  bookingDate!: Date;
 }

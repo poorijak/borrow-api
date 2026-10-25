@@ -26,7 +26,7 @@ export class AddEquipmentSetItemsToBagDto {
   })
   @Type(() => Date)
   @IsDate()
-  startDate: Date;
+  startDate!: Date;
 
   @ApiProperty({
     type: String,
@@ -36,5 +36,5 @@ export class AddEquipmentSetItemsToBagDto {
   })
   @Type(() => Date)
   @IsDate()
-  endDate: Date;
+  endDate!: Date;
 }

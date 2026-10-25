@@ -6,10 +6,10 @@ export class GetEquipmentSetAvailableQuery {
   @ApiProperty({ example: '2024-07-03', description: 'วันที่เริ่มยืม' })
   @Type(() => Date)
   @IsDate()
-  bookingDate: Date;
+  bookingDate!: Date;
 
   @ApiProperty({ example: '2024-07-03', description: 'วันที่เริ่มยืม' })
   @Type(() => Date)
   @IsDate()
-  returnDate: Date;
+  returnDate!: Date;
 }
