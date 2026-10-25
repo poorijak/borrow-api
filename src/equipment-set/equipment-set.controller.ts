@@ -22,10 +22,8 @@ import {
   type UpdateStatusSchema,
   updateStatusSchema,
 } from '@/schemas/category.schema';
-import {
-  GetEquipmentSetAvailableQuery,
-  GetEquipmentSetQueryDto,
-} from './dto/equipment-set.dto';
+import { GetEquipmentSetAvailableQuery } from './dto/get-equipment-set-available-query.dto';
+import { GetEquipmentSetQueryDto } from './dto/get-equipment-set-query.dto';
 import {
   ApiBody,
   ApiParam,

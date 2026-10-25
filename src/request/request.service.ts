@@ -12,7 +12,7 @@ import {
   formatDateThaiFull,
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
-import { GetRequestsQueryDto } from './dto/requestDto';
+import { GetRequestsQueryDto } from './dto/get-requests-query.dto';
 import {
   EquipmentStatus,
   LabStatus,
@@ -26,6 +26,8 @@ import { RequestListResponse } from './entities/request.entity';
 import { EquipmentGateway } from '@/equipment/equipment.gateway';
 import { EquipmentSetGateway } from '@/equipment-set/equipment-set.gateway';
 import { LaboratoryGateway } from '@/laboratory/laboratory.gateway';
+import { EquipmentService } from '@/equipment/equipment.service';
+import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
 
 @Injectable()
 export class RequestService {
@@ -37,7 +39,27 @@ export class RequestService {
     private readonly equpmentSocket: EquipmentGateway,
     private readonly equipmentSetSocket: EquipmentSetGateway,
     private readonly laboratorySocket: LaboratoryGateway,
+    private readonly equipmentService: EquipmentService,
   ) {}
+
+  async getEquipmentReplacementOptions(
+    requestId: string,
+    itemId: string,
+    query: GetEquipmentTagAvailabilityQuery,
+  ) {
+    const item = await this.prisma.equipmentRequestItem.findFirst({
+      where: { id: itemId, detail: { requestId } },
+      select: { detail: { select: { status: true } } },
+    });
+    if (!item) throw new NotFoundException('ไม่พบรายการอุปกรณ์ในคำขอนี้');
+    if (
+      item.detail.status !== 'pending_staff' &&
+      item.detail.status !== 'approved'
+    ) {
+      throw new ConflictException('สถานะคำขอไม่สามารถแก้ไขอุปกรณ์ได้');
+    }
+    return this.equipmentService.getTagAvailability(query);
+  }
 
   async approveRequest(
     requestId: string,
@@ -81,6 +103,10 @@ export class RequestService {
       }
       const now = new Date();
       if (isEquipment) {
+        const bookingToCreate = isApproved
+          ? await this.bookingEquipment(tx, request.equipmentDetail!.id)
+          : [];
+
         await tx.equipmentDetail.update({
           where: { requestId },
           data: {
@@ -89,9 +115,11 @@ export class RequestService {
             staffApprovedAt: isApproved ? now : null,
             staffRejectedAt: isApproved ? null : now,
             rejectReason: isApproved ? null : remark!.trim(),
-            equipmentBookings: {
-              updateMany: { where: {}, data: { status } },
-            },
+            ...(isApproved && {
+              equipmentBookings: {
+                createMany: { data: bookingToCreate },
+              },
+            }),
           },
         });
       } else {
@@ -132,6 +160,165 @@ export class RequestService {
       this.laboratorySocket.notifyLaboratory();
     }
     return updatedRequest;
+  }
+
+  async bookingEquipment(tx: Prisma.TransactionClient, detailId: string) {
+    const detail = await tx.equipmentDetail.findUnique({
+      where: { id: detailId },
+      include: {
+        equipmentRequestItems: true,
+        equipmentSetRequestItems: true,
+      },
+    });
+    if (!detail) throw new NotFoundException('ไม่พบรายละเอียดคำขอ');
+
+    const equipmentMap = new Map<
+      string,
+      {
+        equipmentId: string;
+        quantity: number;
+        borrowDate: Date;
+        returnDate: Date;
+      }
+    >();
+    const addEquipment = (item: {
+      equipmentId: string;
+      quantity: number;
+      borrowDate: Date;
+      returnDate: Date;
+    }) => {
+      if (
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0 ||
+        !Number.isFinite(item.borrowDate.getTime()) ||
+        !Number.isFinite(item.returnDate.getTime()) ||
+        item.borrowDate > item.returnDate
+      ) {
+        throw new BadRequestException(
+          'จำนวนหรือช่วงวันที่ยืมอุปกรณ์ไม่ถูกต้อง',
+        );
+      }
+      const key = `${item.equipmentId}_${item.borrowDate.getTime()}_${item.returnDate.getTime()}`;
+      const existing = equipmentMap.get(key);
+      if (existing) existing.quantity += item.quantity;
+      else equipmentMap.set(key, { ...item });
+    };
+    for (const item of detail.equipmentRequestItems) addEquipment(item);
+
+    const setItems = await tx.equipmentSetItem.findMany({
+      where: {
+        setId: {
+          in: detail.equipmentSetRequestItems.map(
+            (item) => item.equipmentSetId,
+          ),
+        },
+      },
+      select: { setId: true, equipmentId: true, quantity: true },
+    });
+    const itemsBySet = new Map<string, typeof setItems>();
+    for (const item of setItems) {
+      const items = itemsBySet.get(item.setId) ?? [];
+      items.push(item);
+      itemsBySet.set(item.setId, items);
+    }
+    for (const set of detail.equipmentSetRequestItems) {
+      const items = itemsBySet.get(set.equipmentSetId);
+      if (!items?.length) {
+        throw new BadRequestException('ไม่พบอุปกรณ์ในชุดที่ขอยืม');
+      }
+      for (const item of items) {
+        addEquipment({
+          equipmentId: item.equipmentId,
+          quantity: item.quantity * set.quantity,
+          borrowDate: set.borrowDate,
+          returnDate: set.returnDate,
+        });
+      }
+    }
+    const expiresDate = new Date();
+    expiresDate.setDate(expiresDate.getDate() + 2);
+    const bookingToCreate: {
+      equipmentId: string;
+      equipmentTagId: string;
+      bookingDate: Date;
+      returnDate: Date;
+      expiresAt: Date;
+      status: 'approved';
+    }[] = [];
+
+    const equipmentIds = [...equipmentMap.values()].map(
+      (eqM) => eqM.equipmentId,
+    );
+
+    const unqiqueIds = [...new Set(equipmentIds)].sort();
+
+    for (const id of unqiqueIds) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+    }
+
+    const equipmentTags = await tx.equipmentTag.findMany({
+      where: {
+        equipmentId: { in: unqiqueIds },
+        status: 'available',
+      },
+      select: {
+        equipmentId: true,
+        id: true,
+        equipmentBookings: {
+          where: { status: { in: ['approved', 'picked_up'] } },
+          select: { bookingDate: true, returnDate: true, status: true },
+        },
+      },
+    });
+
+    for (const item of equipmentMap.values()) {
+      const freeTags = equipmentTags.filter((t) => {
+        let isOverlaping = false;
+
+        if (t.equipmentId !== item.equipmentId) return false;
+
+        const hasDbOverlap = t.equipmentBookings.some((b) => {
+          const isValidStatus =
+            b.status === 'approved' || b.status === 'picked_up';
+
+          const hasDateOvelap =
+            b.bookingDate <= item.returnDate && b.returnDate >= item.borrowDate;
+
+          return isValidStatus && hasDateOvelap;
+        });
+
+        const hasRamOverlap = bookingToCreate.some(
+          (b) =>
+            b.equipmentTagId === t.id &&
+            b.bookingDate <= item.returnDate &&
+            b.returnDate >= item.borrowDate,
+        );
+
+        isOverlaping = hasDbOverlap || hasRamOverlap;
+
+        return !isOverlaping;
+      });
+
+      if (freeTags.length < item.quantity) {
+        throw new BadRequestException(
+          `อุปกรณ์บางรายการมีจำนวนไม่เพียงพอในช่วงวันที่เลือก`,
+        );
+      }
+
+      const assigned = freeTags.slice(0, item.quantity);
+
+      for (const tag of assigned) {
+        bookingToCreate.push({
+          equipmentId: item.equipmentId,
+          equipmentTagId: tag.id,
+          bookingDate: item.borrowDate,
+          returnDate: item.returnDate,
+          expiresAt: expiresDate,
+          status: 'approved',
+        });
+      }
+    }
+    return bookingToCreate;
   }
 
   private resolveParentStatus(

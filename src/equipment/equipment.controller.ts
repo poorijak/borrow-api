@@ -21,10 +21,8 @@ import {
   updateEquipmentTagStatusSchema,
   type UpdateEquipmentTagStatusValue,
 } from '@/schemas';
-import {
-  GetEquipmentAvailableQuery,
-  GetEquipmentsQueryDto,
-} from './dto/EquipmentDto';
+import { GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
+import { GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
 import {
   EquipmentEntity,
   EquipmentTagEntity,
@@ -181,7 +179,6 @@ export class EquipmentController {
   ) {
     return this.equipmentService.createEquipmentTag(body);
   }
-
   @Patch('/equipmentTag/:id/status')
   @Roles(Role.ADMIN)
   @ApiParam({ name: 'id', type: String, description: 'Tag ID' })

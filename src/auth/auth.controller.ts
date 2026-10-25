@@ -18,7 +18,8 @@ import { googleUser } from './types/auth';
 import { AuthUser, ROLES } from '@/types';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BaseUserEntity } from 'src/user/entities/user.entity';
-import { GetTokenDto, GetTokenResponseEntity } from './entities/auth.entity';
+import { GetTokenDto } from './dto/get-token.dto';
+import { GetTokenResponseEntity } from './entities/auth.entity';
 import { Roles } from '@/common/decorators/role.decorator';
 import { Role } from '@/admin/role.enum';
 

@@ -17,10 +17,8 @@ import {
   updateStatusSchema,
   type LaboratoryValue,
 } from '@/schemas';
-import {
-  GetLabAvailableQueryDto,
-  GetLaboratoryQueryDto,
-} from './dto/labQuery.dto';
+import { GetLabAvailableQueryDto } from './dto/get-lab-available-query.dto';
+import { GetLaboratoryQueryDto } from './dto/get-laboratory-query.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';

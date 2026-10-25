@@ -1,13 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  IsArray,
-  IsDate,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-} from 'class-validator';
-import type { QuerySortType, ActiveStatus } from '@/types';
+import { IsArray, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import { QuerySortType, ActiveStatus } from '@/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetEquipmentsQueryDto {
@@ -62,16 +55,4 @@ export class GetEquipmentsQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
-}
-
-export class GetEquipmentAvailableQuery {
-  @ApiProperty({ example: '2024-01-01', description: 'วันที่เริ่มยืม' })
-  @Type(() => Date)
-  @IsDate()
-  bookingDate: Date;
-
-  @ApiProperty({ example: '2024-01-03', description: 'วันที่คืน' })
-  @Type(() => Date)
-  @IsDate()
-  returnDate: Date;
 }

@@ -18,7 +18,7 @@ import {
 } from '@/schemas';
 import { ActiveStatus } from '@prisma/client';
 import { ZodValidationPipe } from 'src/common/pipe/zod-validator';
-import { GetCourseQueryDTO } from './dto/course.dto';
+import { GetCourseQueryDTO } from './dto/get-course-query.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';

@@ -9,10 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MyBagService } from './my-bag.service';
-import {
-  AddEquipmentSetItemsToBagDto,
-  AddToBagDto,
-} from './dto/create-my-bag.dto';
+import { AddEquipmentSetItemsToBagDto } from './dto/add-equipment-set-items-to-bag.dto';
+import { AddToBagDto } from './dto/add-to-bag.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';

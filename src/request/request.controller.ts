@@ -13,17 +13,39 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { RequestService } from './request.service';
-import { GetRequestsQueryDto } from './dto/requestDto';
+import { GetRequestsQueryDto } from './dto/get-requests-query.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
 import type { AuthUser, User } from '@/types';
 import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowRequestResponse } from './entities/request.entity';
+import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
 
 @ApiTags('Request')
 @Controller('request')
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
+
+  @Get(':requestId/equipment-items/:itemId/replacement-options')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'requestId', description: 'Request ID' })
+  @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Equipment and tag availability for replacing a request item',
+  })
+  getEquipmentReplacementOptions(
+    @Param('requestId') requestId: string,
+    @Param('itemId') itemId: string,
+    @Query() query: GetEquipmentTagAvailabilityQuery,
+  ) {
+    return this.requestService.getEquipmentReplacementOptions(
+      requestId,
+      itemId,
+      query,
+    );
+  }
 
   @Get('admin')
   @ApiResponse({

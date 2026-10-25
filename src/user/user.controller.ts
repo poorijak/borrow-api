@@ -8,11 +8,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import {
-  GetStaffQueryDto,
-  GetStudentQueryDto,
-  UpdateUserRoleDto,
-} from './dto/UsersDto';
+import { GetStaffQueryDto } from './dto/get-staff-query.dto';
+import { GetStudentQueryDto } from './dto/get-student-query.dto';
+import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';

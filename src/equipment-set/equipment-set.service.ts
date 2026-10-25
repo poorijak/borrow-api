@@ -14,10 +14,8 @@ import { PrismaService } from 'prisma/prisma.service';
 
 import { EquipmentSet, EquipmentSetResponse } from '@/types';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import {
-  GetEquipmentSetAvailableQuery,
-  GetEquipmentSetQueryDto,
-} from './dto/equipment-set.dto';
+import { GetEquipmentSetAvailableQuery } from './dto/get-equipment-set-available-query.dto';
+import { GetEquipmentSetQueryDto } from './dto/get-equipment-set-query.dto';
 import { EquipmentSetGateway } from './equipment-set.gateway';
 
 export type GetEquipmentSetsParams = {

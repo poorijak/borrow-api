@@ -21,13 +21,6 @@ type BorrowBagWithItems = Prisma.BorrowBagGetPayload<{
   };
 }>;
 
-type EquipmentBookingDate = {
-  equipmentId: string;
-  quantity: number;
-  borrowDate: Date;
-  returnDate: Date;
-};
-
 @Injectable()
 export class CheckoutService {
   constructor(
@@ -92,12 +85,10 @@ export class CheckoutService {
     const equipmentInfo = data.equipment;
     const labInfo = data.lab;
 
-    // expired Date
     const now = new Date();
     const expiresDate = new Date(now);
     expiresDate.setDate(expiresDate.getDate() + 2);
 
-    // is Selcted
     const selectedEquipment = userBag.equipmentItems.filter(
       (item) => item.isSelected && item.itemCount > 0,
     );
@@ -105,64 +96,6 @@ export class CheckoutService {
     const selectedEquipmentSet = userBag.equipmentSetItems.filter(
       (set) => set.isSelected,
     );
-
-    const equipmentMap = new Map<string, EquipmentBookingDate>();
-
-    const setIds = selectedEquipmentSet.map((set) => set.equipmentSetId);
-
-    const equipmentInSet = await tx.equipmentSetItem.findMany({
-      where: {
-        setId: { in: setIds },
-      },
-      select: {
-        setId: true,
-        equipmentId: true,
-        quantity: true,
-      },
-    });
-
-    for (const targetSet of selectedEquipmentSet) {
-      if (!targetSet?.borrowDate || !targetSet.isSelected) {
-        throw new BadRequestException('ไม่พบวันที่ต้องการยืม');
-      }
-
-      const itemInSet = equipmentInSet.filter(
-        (eq) => eq.setId === targetSet.equipmentSetId,
-      );
-
-      for (const item of itemInSet) {
-        const mapKey = `${item.equipmentId}_${new Date(targetSet.borrowDate).getTime()}_${new Date(targetSet.returnDate).getTime()}`;
-
-        const existing = equipmentMap.get(mapKey);
-
-        if (existing) {
-          existing.quantity += item.quantity;
-        } else {
-          equipmentMap.set(mapKey, {
-            equipmentId: item.equipmentId,
-            quantity: item.quantity,
-            borrowDate: targetSet.borrowDate,
-            returnDate: targetSet.returnDate,
-          });
-        }
-      }
-    }
-
-    for (const equipment of selectedEquipment) {
-      const mapKey = `${equipment.equipmentId}_${new Date(equipment.borrowDate).getTime()}_${new Date(equipment.returnDate).getTime()}`;
-
-      const existing = equipmentMap.get(mapKey);
-      if (existing) {
-        existing.quantity += equipment.itemCount;
-      } else {
-        equipmentMap.set(mapKey, {
-          equipmentId: equipment.equipmentId,
-          quantity: equipment.itemCount,
-          borrowDate: equipment.borrowDate,
-          returnDate: equipment.returnDate,
-        });
-      }
-    }
 
     // create Equpment Request Item etc. equipment id  , quantity
     const createEquipmentRequestItem: {
@@ -196,85 +129,6 @@ export class CheckoutService {
         returnDate: new Date(set.returnDate),
       });
     });
-
-    console.log(createEquipmentRequestItem, createEquipmentSetRequestItem);
-
-    const bookingToCreate: {
-      equipmentId: string;
-      equipmentTagId: string;
-      bookingDate: Date;
-      returnDate: Date;
-      expiresAt: Date;
-    }[] = [];
-
-    const equipmentIds = [...equipmentMap.values()].map(
-      (eqM) => eqM.equipmentId,
-    );
-
-    const unqiqueIds = [...new Set(equipmentIds)].sort();
-
-    for (const id of unqiqueIds) {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
-    }
-
-    const equipmentTags = await tx.equipmentTag.findMany({
-      where: {
-        equipmentId: { in: equipmentIds },
-        status: 'available',
-      },
-      select: {
-        equipmentId: true,
-        id: true,
-        equipmentBookings: true,
-      },
-    });
-
-    for (const item of equipmentMap.values()) {
-      const freeTags = equipmentTags.filter((t) => {
-        let isOverlaping = false;
-
-        if (t.equipmentId !== item.equipmentId) return false;
-
-        const hasDbOverlap = t.equipmentBookings.some((b) => {
-          const isValidStatus =
-            b.status === 'approved' || b.status === 'picked_up';
-
-          const hasDateOvelap =
-            b.bookingDate <= item.returnDate && b.returnDate >= item.borrowDate;
-
-          return isValidStatus && hasDateOvelap;
-        });
-
-        const hasRamOverlap = bookingToCreate.some(
-          (b) =>
-            b.equipmentTagId === t.id &&
-            b.bookingDate <= item.returnDate &&
-            b.returnDate >= item.borrowDate,
-        );
-
-        isOverlaping = hasDbOverlap || hasRamOverlap;
-
-        return !isOverlaping;
-      });
-
-      if (freeTags.length < item.quantity) {
-        throw new BadRequestException(
-          `อุปกรณ์บางรายการมีจำนวนไม่เพียงพอในช่วงวันที่เลือก`,
-        );
-      }
-
-      const assigned = freeTags.slice(0, item.quantity);
-
-      for (const tag of assigned) {
-        bookingToCreate.push({
-          equipmentId: item.equipmentId,
-          equipmentTagId: tag.id,
-          bookingDate: item.borrowDate,
-          returnDate: item.returnDate,
-          expiresAt: expiresDate,
-        });
-      }
-    }
 
     if (data.step1.usedUserProfile) {
       await tx.userProfile.upsert({
@@ -336,13 +190,6 @@ export class CheckoutService {
                 equipmentSetRequestItems: {
                   createMany: {
                     data: createEquipmentSetRequestItem,
-                  },
-                },
-              }),
-              ...(bookingToCreate.length > 0 && {
-                equipmentBookings: {
-                  createMany: {
-                    data: bookingToCreate,
                   },
                 },
               }),

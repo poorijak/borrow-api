@@ -1,4 +1,5 @@
-    import {
+import { GetEquipmentTagAvailabilityQuery } from '@/request/dto/equipment-replacement-options.dto';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -13,10 +14,8 @@ import {
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import {
-  GetEquipmentAvailableQuery,
-  GetEquipmentsQueryDto,
-} from './dto/EquipmentDto';
+import { GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
+import { GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
 import {
   CreateEquipmentTagValue,
   EquipmentValue,
@@ -95,6 +94,90 @@ export class EquipmentService {
     this.EquipmentGateway.notifyEquipmentUpdated(updated.id);
 
     return updated;
+  }
+
+  async getTagAvailability(query: GetEquipmentTagAvailabilityQuery) {
+    const { borrowDate, endDate } = query;
+    if (
+      !(borrowDate instanceof Date) ||
+      !(endDate instanceof Date) ||
+      !Number.isFinite(borrowDate.getTime()) ||
+      !Number.isFinite(endDate.getTime()) ||
+      borrowDate > endDate
+    ) {
+      throw new BadRequestException('ช่วงวันที่ยืมและคืนอุปกรณ์ไม่ถูกต้อง');
+    }
+    const search = query.search?.trim();
+    const equipment = await this.prisma.equipment.findMany({
+      where: {
+        status: 'active',
+        ...(search
+          ? {
+              OR: [
+                { title: { contains: search, mode: 'insensitive' as const } },
+                {
+                  equipmentTags: {
+                    some: {
+                      tagCode: {
+                        contains: search,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        title: true,
+        mainImage: true,
+        description: true,
+        equipmentTags: {
+          orderBy: { tagCode: 'asc' },
+          select: {
+            id: true,
+            tagCode: true,
+            status: true,
+            equipmentBookings: {
+              where: {
+                OR: [
+                  {
+                    status: { in: ['approved', 'picked_up'] },
+                    bookingDate: { lte: endDate },
+                    returnDate: { gte: borrowDate },
+                  },
+                  { status: 'overDue' },
+                  { status: 'picked_up', returnDate: { lt: new Date() } },
+                ],
+              },
+              select: { id: true },
+              take: 1,
+            },
+          },
+        },
+      },
+      orderBy: { title: 'asc' },
+    });
+
+    return equipment.map((item) => {
+      const equipmentTags = item.equipmentTags.map(
+        ({ equipmentBookings, ...tag }) => ({
+          ...tag,
+          available:
+            tag.status === 'available' && equipmentBookings.length === 0,
+        }),
+      );
+      const availableQty = equipmentTags.filter((tag) => tag.available).length;
+      return {
+        ...item,
+        equipmentTags,
+        totalStock: equipmentTags.length,
+        availableQty,
+        isAvailable: availableQty > 0,
+      };
+    });
   }
 
   async getConflictEquipment(
