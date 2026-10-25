@@ -1,6 +1,6 @@
-import { RequestUsageDto } from './dto/request-usage.dto';
+import { type RequestUsageDto } from './dto/request-usage.dto';
 import { RequestGateway } from './request.gateway';
-import { ApproveRequestDto } from './dto/approve-request.dto';
+import { type ApproveRequestDto } from './dto/approve-request.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -12,7 +12,7 @@ import {
   formatDateThaiFull,
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
-import { GetRequestsQueryDto } from './dto/get-requests-query.dto';
+import { type GetRequestsQueryDto } from './dto/get-requests-query.dto';
 import {
   EquipmentStatus,
   LabStatus,
@@ -27,7 +27,7 @@ import { EquipmentGateway } from '@/equipment/equipment.gateway';
 import { EquipmentSetGateway } from '@/equipment-set/equipment-set.gateway';
 import { LaboratoryGateway } from '@/laboratory/laboratory.gateway';
 import { EquipmentService } from '@/equipment/equipment.service';
-import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
+import { type GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
 
 @Injectable()
 export class RequestService {
@@ -59,6 +59,24 @@ export class RequestService {
       throw new ConflictException('สถานะคำขอไม่สามารถแก้ไขอุปกรณ์ได้');
     }
     return this.equipmentService.getTagAvailability(query);
+  }
+
+  async markRequestRead(requestId: string) {
+    const changed = await this.prisma.$queryRaw<{ id: string }[]>`
+      UPDATE "BorrowRequest" SET "isRead" = TRUE
+      WHERE "id" = ${requestId} AND "isRead" = FALSE
+      RETURNING "id"
+    `;
+    if (!changed.length) {
+      const request = await this.prisma.borrowRequest.findUnique({
+        where: { id: requestId },
+        select: { id: true },
+      });
+      if (!request) throw new NotFoundException('ไม่พบคำขอนี้');
+    } else {
+      this.requestGateway.notifyRequestUpdated(requestId);
+    }
+    return { id: requestId, isRead: true };
   }
 
   async approveRequest(
@@ -459,6 +477,7 @@ export class RequestService {
       orderBy: orderBy || { createdAt: 'desc' },
       select: {
         id: true,
+        isRead: true,
         userId: true,
         createdAt: true,
         fullName: true,
@@ -483,6 +502,7 @@ export class RequestService {
       where: { id: requestId },
       select: {
         id: true,
+        isRead: true,
         userId: true,
         createdAt: true,
         fullName: true,
@@ -845,6 +865,7 @@ export class RequestService {
 
         return {
           id: req.id,
+          isRead: req.isRead,
           requestCode: req.requestCode,
           email: req.email,
           phone: req.phone,

@@ -24,7 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { BorrowBagEntity } from './entities/bag.entity';
 import { GetUser } from 'src/common/guards/getUser';
-import type { AuthUser } from '@/types';
+import { type AuthUser } from '@/types';
 
 @ApiTags('My Bag')
 @Controller('bag')

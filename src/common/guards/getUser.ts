@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { AuthUser } from '@/types';
+import { type AuthUser } from '@/types';
 import { Request } from 'express';
 
 export interface RequestWithUser extends Request {

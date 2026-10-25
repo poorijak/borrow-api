@@ -4,7 +4,7 @@ import { ZodValidationPipe } from 'src/common/pipe/zod-validator';
 import { borrowSchema, type BorrowValues } from '@/schemas';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
-import type { AuthUser } from '@/types';
+import { type AuthUser } from '@/types';
 import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowRequestEntity } from './entities/checkout.entity';
 

@@ -1,8 +1,15 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsOptional, IsString } from 'class-validator';
+import { IsDate, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetEquipmentTagAvailabilityQuery {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
   @ApiProperty({ example: '2026-10-25', description: 'วันที่เริ่มยืม' })
   @Type(() => Date)
   @IsDate()
@@ -17,4 +24,9 @@ export class GetEquipmentTagAvailabilityQuery {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ example: '2026-10-27', description: 'วันที่คืน' })
+  @IsOptional()
+  @IsString()
+  categoryId?: string;
 }

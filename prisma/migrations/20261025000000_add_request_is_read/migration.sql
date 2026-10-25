@@ -1,0 +1,1 @@
+ALTER TABLE "BorrowRequest" ADD COLUMN "isRead" BOOLEAN NOT NULL DEFAULT false;

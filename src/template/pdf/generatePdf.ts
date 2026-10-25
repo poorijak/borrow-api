@@ -1,5 +1,5 @@
 import { renderToBuffer } from '@react-pdf/renderer';
-import { borrowRequest } from '@/types';
+import { type borrowRequest } from '@/types';
 import React from 'react';
 import { EquipmentRequestPdf, LabPdf } from './RequestPdf';
 

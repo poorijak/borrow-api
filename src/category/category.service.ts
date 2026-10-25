@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EquipmentCategory, Prisma } from '@prisma/client';
-import { ActiveStatus } from '@/types';
+import { type ActiveStatus } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';

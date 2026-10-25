@@ -3,8 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AddEquipmentSetItemsToBagDto } from './dto/add-equipment-set-items-to-bag.dto';
-import { AddToBagDto } from './dto/add-to-bag.dto';
+import { type AddEquipmentSetItemsToBagDto } from './dto/add-equipment-set-items-to-bag.dto';
+import { type AddToBagDto } from './dto/add-to-bag.dto';
 import { PrismaService } from 'prisma/prisma.service';
 import { UserService } from 'src/user/user.service';
 import { Prisma, TimeSlot } from '@prisma/client';

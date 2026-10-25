@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString } from 'class-validator';
-import { ActiveStatus } from '@/types';
+import { type ActiveStatus } from '@/types';
 
 export class GetCourseQueryDTO {
   @IsOptional()

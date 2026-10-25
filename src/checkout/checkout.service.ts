@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { BorrowValues } from '@/schemas';
-import { AuthUser } from '@/types';
+import { type AuthUser } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { RedisService } from '@/redis/redis.service';
 import { MyBagGateway } from '@/my-bag/my-bag.gateway';

@@ -14,8 +14,8 @@ import {
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
 import { UserService } from 'src/user/user.service';
-import { UpdateApprovalDto } from './dto/update-approval.dto';
-import { AuthUser } from '@/types';
+import { type UpdateApprovalDto } from './dto/update-approval.dto';
+import { type AuthUser } from '@/types';
 import { CourseService } from 'src/course/course.service';
 import { generateEquipmentEntity } from '@/common/libs/generateEquipmentEntity';
 

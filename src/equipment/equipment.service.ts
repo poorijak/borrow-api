@@ -1,4 +1,4 @@
-import { GetEquipmentTagAvailabilityQuery } from '@/request/dto/equipment-replacement-options.dto';
+import { type GetEquipmentTagAvailabilityQuery } from '@/request/dto/equipment-replacement-options.dto';
 import {
   BadRequestException,
   Injectable,
@@ -6,16 +6,16 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
-  Equipment,
-  EquipmentPagination,
-  EquipmentResponse,
-  EquipmentTag,
+  type Equipment,
+  type EquipmentPagination,
+  type EquipmentResponse,
+  type EquipmentTag,
 } from '@/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
-import { GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
+import { type GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
+import { type GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
 import {
   CreateEquipmentTagValue,
   EquipmentValue,
@@ -107,61 +107,77 @@ export class EquipmentService {
     ) {
       throw new BadRequestException('ช่วงวันที่ยืมและคืนอุปกรณ์ไม่ถูกต้อง');
     }
+
     const search = query.search?.trim();
-    const equipment = await this.prisma.equipment.findMany({
-      where: {
-        status: 'active',
-        ...(search
-          ? {
-              OR: [
-                { title: { contains: search, mode: 'insensitive' as const } },
-                {
-                  equipmentTags: {
-                    some: {
-                      tagCode: {
-                        contains: search,
-                        mode: 'insensitive' as const,
-                      },
+    const page = query.page ?? 1;
+    const take = 10;
+    const where: Prisma.EquipmentWhereInput = {
+      status: 'active',
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' as const } },
+              {
+                equipmentTags: {
+                  some: {
+                    tagCode: {
+                      contains: search,
+                      mode: 'insensitive' as const,
                     },
                   },
                 },
-              ],
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        title: true,
-        mainImage: true,
-        description: true,
-        equipmentTags: {
-          orderBy: { tagCode: 'asc' },
-          select: {
-            id: true,
-            tagCode: true,
-            status: true,
-            equipmentBookings: {
-              where: {
-                OR: [
-                  {
-                    status: { in: ['approved', 'picked_up'] },
-                    bookingDate: { lte: endDate },
-                    returnDate: { gte: borrowDate },
-                  },
-                  { status: 'overDue' },
-                  { status: 'picked_up', returnDate: { lt: new Date() } },
-                ],
               },
-              select: { id: true },
-              take: 1,
+            ],
+          }
+        : {}),
+      ...(query.categoryId
+        ? {
+            category: {
+              mainCategoryId: query.categoryId,
+            },
+          }
+        : {}),
+    };
+    const [totalCount, equipment] = await Promise.all([
+      this.prisma.equipment.count({ where }),
+      this.prisma.equipment.findMany({
+        where,
+        skip: (page - 1) * take,
+        take,
+        select: {
+          id: true,
+          title: true,
+          mainImage: true,
+          description: true,
+          equipmentTags: {
+            orderBy: { tagCode: 'asc' },
+            select: {
+              id: true,
+              tagCode: true,
+              status: true,
+              equipmentBookings: {
+                where: {
+                  OR: [
+                    {
+                      status: { in: ['approved', 'picked_up'] },
+                      bookingDate: { lte: endDate },
+                      returnDate: { gte: borrowDate },
+                    },
+                    { status: 'overDue' },
+                    { status: 'picked_up', returnDate: { lt: new Date() } },
+                  ],
+                },
+                select: { id: true },
+                take: 1,
+              },
             },
           },
         },
-      },
-      orderBy: { title: 'asc' },
-    });
+        orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
 
-    return equipment.map((item) => {
+    const data = equipment.map((item) => {
       const equipmentTags = item.equipmentTags.map(
         ({ equipmentBookings, ...tag }) => ({
           ...tag,
@@ -178,6 +194,15 @@ export class EquipmentService {
         isAvailable: availableQty > 0,
       };
     });
+    return {
+      data,
+      meta: {
+        totalCount,
+        page,
+        totalPage: Math.ceil(totalCount / take),
+        limit: take,
+      },
+    };
   }
 
   async getConflictEquipment(

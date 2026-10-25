@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { Prisma, TimeSlot } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
-import { GetLabAvailableQueryDto } from './dto/get-lab-available-query.dto';
-import { GetLaboratoryQueryDto } from './dto/get-laboratory-query.dto';
+import { type GetLabAvailableQueryDto } from './dto/get-lab-available-query.dto';
+import { type GetLaboratoryQueryDto } from './dto/get-laboratory-query.dto';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { Cron, CronExpression } from '@nestjs/schedule';

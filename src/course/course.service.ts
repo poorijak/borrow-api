@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
-import { GetCourseQueryDTO } from './dto/get-course-query.dto';
+import { type GetCourseQueryDTO } from './dto/get-course-query.dto';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
 
 @Injectable()

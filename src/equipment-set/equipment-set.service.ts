@@ -12,10 +12,10 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 
-import { EquipmentSet, EquipmentSetResponse } from '@/types';
+import { type EquipmentSet, type EquipmentSetResponse } from '@/types';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { GetEquipmentSetAvailableQuery } from './dto/get-equipment-set-available-query.dto';
-import { GetEquipmentSetQueryDto } from './dto/get-equipment-set-query.dto';
+import { type GetEquipmentSetAvailableQuery } from './dto/get-equipment-set-available-query.dto';
+import { type GetEquipmentSetQueryDto } from './dto/get-equipment-set-query.dto';
 import { EquipmentSetGateway } from './equipment-set.gateway';
 
 export type GetEquipmentSetsParams = {

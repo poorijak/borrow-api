@@ -6,6 +6,7 @@ import { Laboratory } from './laboratory';
 import { LaboratorySortType } from './params';
 
 export interface BorrowRequestTableItem {
+  isRead: boolean;
   id: string;
   status: EquipmentStatus | LabStatus;
   requestType: string;

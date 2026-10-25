@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString } from 'class-validator';
 
-import type { Prisma } from '@prisma/client';
+import { type Prisma } from '@prisma/client';
 
 export class BaseUserQueryDto {
   @IsOptional()

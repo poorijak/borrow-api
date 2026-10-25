@@ -16,7 +16,7 @@ import { RequestService } from './request.service';
 import { GetRequestsQueryDto } from './dto/get-requests-query.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { GetUser } from 'src/common/guards/getUser';
-import type { AuthUser, User } from '@/types';
+import { type AuthUser, type User } from '@/types';
 import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowRequestResponse } from './entities/request.entity';
 import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
@@ -66,6 +66,19 @@ export class RequestController {
   })
   findMyRequests(@GetUser() user: User, @Query() query: GetRequestsQueryDto) {
     return this.requestService.getMyPaginatedRequests(user.id, query);
+  }
+
+  @Patch(':id/read')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'id', description: 'Request ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Mark request as read by the admin team',
+  })
+  @ApiResponse({ status: 404, description: 'ไม่พบคำขอ' })
+  markRead(@Param('id') id: string) {
+    return this.requestService.markRequestRead(id);
   }
 
   @Patch(':id/approve')

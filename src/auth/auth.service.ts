@@ -7,7 +7,7 @@ import { googleUser } from './types/auth';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from 'src/user/user.service';
 import { AccountService } from 'src/user/account.service';
-import { jwtPayload } from '@/types';
+import { type jwtPayload } from '@/types';
 import { randomUUID } from 'crypto';
 import { PrismaService } from 'prisma/prisma.service';
 

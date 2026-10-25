@@ -15,7 +15,7 @@ import type { Request as ExpressRequest, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { UserService } from 'src/user/user.service';
 import { googleUser } from './types/auth';
-import { AuthUser, ROLES } from '@/types';
+import { type AuthUser, ROLES } from '@/types';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BaseUserEntity } from 'src/user/entities/user.entity';
 import { GetTokenDto } from './dto/get-token.dto';

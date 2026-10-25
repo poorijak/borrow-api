@@ -6,9 +6,9 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { GetStaffQueryDto } from './dto/get-staff-query.dto';
-import { GetStudentQueryDto } from './dto/get-student-query.dto';
-import { AuthUser } from '@/types';
+import { type GetStaffQueryDto } from './dto/get-staff-query.dto';
+import { type GetStudentQueryDto } from './dto/get-student-query.dto';
+import { type AuthUser } from '@/types';
 import { RedisService } from '@/redis/redis.service';
 import { UserProfileEntity } from './entities/user.entity';
 

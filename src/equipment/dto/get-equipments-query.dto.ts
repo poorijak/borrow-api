@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsArray, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
-import { QuerySortType, ActiveStatus } from '@/types';
+import { type QuerySortType, type ActiveStatus } from '@/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetEquipmentsQueryDto {

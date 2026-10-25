@@ -18,6 +18,9 @@ export class TeacherInfo {
 }
 
 export class BorrowRequestTableItemEntity {
+  @ApiProperty({ example: false })
+  isRead: boolean;
+
   @ApiProperty({ example: 'CMM-4394590' })
   requestCode: string;
 
@@ -125,6 +128,9 @@ export class RequestLabBookingDetailEntity extends RequestDetailBaseEntity {
 }
 
 export class RequestListItemEntity {
+  @ApiProperty({ example: false })
+  isRead: boolean;
+
   @ApiProperty({ type: String, format: 'uuid' })
   id: string;
   @ApiProperty({ type: String, format: 'uuid' })

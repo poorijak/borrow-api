@@ -7,7 +7,7 @@ import {
   Font,
 } from '@react-pdf/renderer';
 import path from 'path';
-import { borrowRequest } from '@/types';
+import { type borrowRequest } from '@/types';
 
 const getFontPath = (name: string) => path.join(__dirname, '..', 'font', name);
 
