@@ -8,7 +8,7 @@ export class RequestUsageDto {
     description: 'เลือกประเภทที่จะรับไปใช้หรือบันทึกคืน/ใช้เสร็จ',
   })
   @IsIn(['equipment', 'laboratory', 'lab'])
-  type: 'equipment' | 'laboratory' | 'lab';
+  type!: 'equipment' | 'laboratory' | 'lab';
 
   @ApiProperty({
     enum: ['start', 'complete'],
@@ -17,5 +17,5 @@ export class RequestUsageDto {
       'start = รับอุปกรณ์/เริ่มใช้ห้อง, complete = คืนอุปกรณ์/ใช้ห้องเสร็จ',
   })
   @IsIn(['start', 'complete'])
-  action: 'start' | 'complete';
+  action!: 'start' | 'complete';
 }

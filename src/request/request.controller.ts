@@ -1,3 +1,4 @@
+import { ReplaceEquipmentItemDto } from './dto/replace-equipment-item.dto';
 import { RequestUsageDto } from './dto/request-usage.dto';
 import { ApproveRequestDto } from './dto/approve-request.dto';
 import { RoleGuard } from '@/common/guards/role.guard';
@@ -45,6 +46,30 @@ export class RequestController {
       itemId,
       query,
     );
+  }
+
+  @Patch(':requestId/equipment-items/:itemId')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'requestId', description: 'Request ID' })
+  @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
+  @ApiBody({ type: ReplaceEquipmentItemDto })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Replace equipment and quantity, preserving the item ID and borrowing dates',
+  })
+  @ApiResponse({ status: 404, description: 'ไม่พบรายการในคำขอ' })
+  @ApiResponse({
+    status: 409,
+    description: 'สถานะไม่ถูกต้อง อุปกรณ์ซ้ำ หรืออุปกรณ์ว่างไม่พอ',
+  })
+  replaceEquipmentItem(
+    @Param('requestId') requestId: string,
+    @Param('itemId') itemId: string,
+    @Body() body: ReplaceEquipmentItemDto,
+  ) {
+    return this.requestService.replaceEquipmentItem(requestId, itemId, body);
   }
 
   @Get('admin')

@@ -167,6 +167,10 @@ model EquipmentBooking {
   equipmentCategory   EquipmentCategory? @relation(fields: [equipmentCategoryId], references: [id])
   equipmentCategoryId String?
 
+  requestItemId String?
+  requestItem   EquipmentRequestItem? @relation(fields: [requestItemId], references: [id], onDelete: Restrict)
+
+  @@index([requestItemId])
   @@index([equipmentTagId, bookingDate])
   @@index([equipmentId, bookingDate])
   @@index([detailId])
@@ -431,6 +435,8 @@ model EquipmentRequestItem {
   quantity    Int             @default(1)
   borrowDate  DateTime
   returnDate  DateTime
+
+  bookings EquipmentBooking[]
 
   @@unique([detailId, equipmentId, borrowDate, returnDate])
   @@index([detailId])
