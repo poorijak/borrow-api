@@ -1,3 +1,4 @@
+import { overduePickupWhere } from '@/common/libs/equipment-overdue';
 import { type AddEquipmentItemDto } from './dto/add-equipment-item.dto';
 import { type CustomEquipmentItemDto } from './dto/replace-equipment-item.dto';
 import { RedisService } from '@/redis/redis.service';
@@ -165,7 +166,7 @@ export class RequestService {
                       returnDate: { gte: item.borrowDate },
                     },
                     { status: 'overDue' },
-                    { status: 'picked_up', returnDate: { lt: now } },
+                    overduePickupWhere(now),
                   ],
                 },
               },
@@ -335,7 +336,7 @@ export class RequestService {
                       returnDate: { gte: borrowDate },
                     },
                     { status: 'overDue' },
-                    { status: 'picked_up', returnDate: { lt: now } },
+                    overduePickupWhere(now),
                   ],
                 },
               },

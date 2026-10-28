@@ -23,6 +23,8 @@ import {
 } from '@/schemas';
 import { RedisService } from '@/redis/redis.service';
 import { EquipmentGateway } from './equipment.gateway';
+import { Cron } from '@nestjs/schedule';
+import { overduePickupWhere } from '@/common/libs/equipment-overdue';
 
 @Injectable()
 export class EquipmentService {
@@ -32,6 +34,35 @@ export class EquipmentService {
     private readonly redis: RedisService,
     private readonly EquipmentGateway: EquipmentGateway,
   ) {}
+
+  @Cron('0 9 * * *', { timeZone: 'Asia/Bangkok' })
+  async markOverdueBookings() {
+    const now = new Date();
+    const result = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.equipmentBooking.updateMany({
+        where: overduePickupWhere(now),
+        data: { status: 'overDue' },
+      });
+      await tx.equipmentDetail.updateMany({
+        where: {
+          status: 'picked_up',
+          equipmentBookings: { some: { status: 'overDue' } },
+        },
+        data: { status: 'overDue' },
+      });
+      return updated;
+    });
+    if (result.count > 0) {
+      await this.redis.delPattern('equipment:*');
+      this.EquipmentGateway.notifyEquipmentUpdated();
+    }
+    return result;
+  }
+
+  @Cron('30 16 * * *', { timeZone: 'Asia/Bangkok' })
+  async markAfternoonOverdueBookings() {
+    return this.markOverdueBookings();
+  }
 
   async create(data: EquipmentValue) {
     const { title, description, totalStock, imageKey, subCategoryId, tagName } =
@@ -164,7 +195,7 @@ export class EquipmentService {
                       returnDate: { gte: borrowDate },
                     },
                     { status: 'overDue' },
-                    { status: 'picked_up', returnDate: { lt: new Date() } },
+                    overduePickupWhere(),
                   ],
                 },
                 select: { id: true },
@@ -220,15 +251,15 @@ export class EquipmentService {
             mainCategoryId: categoryId,
           },
         },
-        status: {
-          in: ['approved', 'picked_up'],
-        },
-        bookingDate: {
-          lte: returnDate,
-        },
-        returnDate: {
-          gte: bookingDate,
-        },
+        OR: [
+          {
+            status: { in: ['approved', 'picked_up'] },
+            bookingDate: { lte: returnDate },
+            returnDate: { gte: bookingDate },
+          },
+          { status: 'overDue' },
+          overduePickupWhere(),
+        ],
       },
       select: {
         equipmentTagId: true,
