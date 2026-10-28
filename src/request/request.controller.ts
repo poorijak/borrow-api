@@ -30,7 +30,26 @@ import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-op
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
 
-  @Get(':requestId/equipment-items/:itemId/replacement-options')
+  @Get(':requestId/equipment-items/upsert-equipment-detail-item')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'requestId', description: 'Request ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Equipment options for adding a new request item',
+  })
+  getNewEquipmentItemOptions(
+    @Param('requestId') requestId: string,
+    @Query() query: GetEquipmentTagAvailabilityQuery,
+  ) {
+    return this.requestService.getEquipmentReplacementOptions(
+      requestId,
+      undefined,
+      query,
+    );
+  }
+
+  @Get(':requestId/equipment-items/:itemId/upsert-equipment-detail-item')
   @UseGuards(JwtAuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiParam({ name: 'requestId', description: 'Request ID' })

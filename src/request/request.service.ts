@@ -48,20 +48,28 @@ export class RequestService {
 
   async getEquipmentReplacementOptions(
     requestId: string,
-    itemId: string,
+    itemId: string | undefined,
     query: GetEquipmentTagAvailabilityQuery,
   ) {
-    const item = await this.prisma.equipmentRequestItem.findFirst({
-      where: { id: itemId, detail: { requestId } },
-      select: { detail: { select: { status: true } } },
-    });
-    if (!item) throw new NotFoundException('ไม่พบรายการอุปกรณ์ในคำขอนี้');
-    if (
-      item.detail.status !== 'pending_staff' &&
-      item.detail.status !== 'approved'
-    ) {
+    const detail = itemId
+      ? (
+          await this.prisma.equipmentRequestItem.findFirst({
+            where: { id: itemId, detail: { requestId } },
+            select: { detail: { select: { status: true } } },
+          })
+        )?.detail
+      : await this.prisma.equipmentDetail.findUnique({
+          where: { requestId },
+          select: { status: true },
+        });
+
+    if (!detail)
+      throw new NotFoundException('ไม่พบรายการหรือรายละเอียดคำขออุปกรณ์');
+
+    if (detail.status !== 'pending_staff' && detail.status !== 'approved') {
       throw new ConflictException('สถานะคำขอไม่สามารถแก้ไขอุปกรณ์ได้');
     }
+
     return this.equipmentService.getTagAvailability(query);
   }
 
