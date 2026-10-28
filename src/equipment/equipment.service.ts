@@ -278,12 +278,17 @@ export class EquipmentService {
 
     const subCategory = data.equipmentSubCategories.map((subCate) => {
       const equipments = subCate.equipment.map((eq) => {
-        const availableQty = eq.equipmentTags.filter(
-          (tag) => tag.status === 'available' && !busyTagIds.has(tag.id),
+        const equipmentTags = eq.equipmentTags.map((tag) => ({
+          ...tag,
+          available: tag.status === 'available' && !busyTagIds.has(tag.id),
+        }));
+        const availableQty = equipmentTags.filter(
+          (tag) => tag.available,
         ).length;
 
         return {
           ...eq,
+          equipmentTags,
           totalStock: eq.equipmentTags.length,
           borrowedQty: eq.borrowedQty,
           availableQty,
