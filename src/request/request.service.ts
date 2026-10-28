@@ -1,4 +1,5 @@
-import { type ReplaceEquipmentItemDto } from './dto/replace-equipment-item.dto';
+import { type AddEquipmentItemDto } from './dto/add-equipment-item.dto';
+import { type CustomEquipmentItemDto } from './dto/replace-equipment-item.dto';
 import { RedisService } from '@/redis/redis.service';
 import { type RequestUsageDto } from './dto/request-usage.dto';
 import { RequestGateway } from './request.gateway';
@@ -67,7 +68,7 @@ export class RequestService {
   async replaceEquipmentItem(
     requestId: string,
     itemId: string,
-    { equipmentId, quantity }: ReplaceEquipmentItemDto,
+    { equipmentId, quantity }: CustomEquipmentItemDto,
   ) {
     let result;
 
@@ -247,6 +248,259 @@ export class RequestService {
     this.equipmentSetSocket.notifyEquipmentSetUpdated();
 
     return result;
+  }
+
+  async addEquipmentItem(
+    requestId: string,
+    { equipmentId, quantity, borrowDate, returnDate }: AddEquipmentItemDto,
+  ) {
+    if (
+      !(borrowDate instanceof Date) ||
+      !(returnDate instanceof Date) ||
+      !Number.isFinite(borrowDate.getTime()) ||
+      !Number.isFinite(returnDate.getTime()) ||
+      borrowDate > returnDate
+    ) {
+      throw new BadRequestException('ช่วงวันที่ยืมและคืนอุปกรณ์ไม่ถูกต้อง');
+    }
+
+    let result;
+
+    try {
+      result = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT "id" FROM "BorrowRequest"
+          WHERE "id" = ${requestId} FOR UPDATE
+        `;
+
+        const detail = await tx.equipmentDetail.findUnique({
+          where: { requestId },
+          select: { id: true, status: true },
+        });
+
+        if (!detail) throw new NotFoundException('ไม่พบรายละเอียดคำขออุปกรณ์');
+
+        if (detail.status !== 'pending_staff' && detail.status !== 'approved') {
+          throw new ConflictException('สถานะนี้ไม่สามารถเพิ่มอุปกรณ์ได้');
+        }
+
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${equipmentId}))`;
+
+        const equipment = await tx.equipment.findUnique({
+          where: { id: equipmentId },
+          select: {
+            id: true,
+            status: true,
+            category: { select: { mainCategoryId: true } },
+          },
+        });
+
+        if (!equipment || equipment.status !== 'active') {
+          throw new BadRequestException('อุปกรณ์ที่เลือกไม่พร้อมใช้งาน');
+        }
+
+        const duplicate = await tx.equipmentRequestItem.findFirst({
+          where: { detailId: detail.id, equipmentId, borrowDate, returnDate },
+          select: { id: true },
+        });
+
+        if (duplicate) {
+          throw new ConflictException(
+            'มีอุปกรณ์นี้ในช่วงวันเดียวกันอยู่แล้ว กรุณาแก้จำนวนที่รายการนั้น',
+          );
+        }
+
+        let tagIds: string[] = [];
+        const now = new Date();
+
+        if (detail.status === 'approved') {
+          const tags = await tx.equipmentTag.findMany({
+            where: {
+              equipmentId,
+              status: 'available',
+              equipmentBookings: {
+                none: {
+                  OR: [
+                    {
+                      status: { in: ['approved', 'picked_up'] },
+                      bookingDate: { lte: returnDate },
+                      returnDate: { gte: borrowDate },
+                    },
+                    { status: 'overDue' },
+                    { status: 'picked_up', returnDate: { lt: now } },
+                  ],
+                },
+              },
+            },
+            orderBy: { id: 'asc' },
+            take: quantity,
+            select: { id: true },
+          });
+
+          if (tags.length < quantity) {
+            throw new ConflictException(
+              `อุปกรณ์ว่างไม่ครบ ${quantity} เครื่องในช่วงวันที่เลือก`,
+            );
+          }
+
+          tagIds = tags.map((tag) => tag.id);
+        }
+
+        const item = await tx.equipmentRequestItem.create({
+          data: {
+            detailId: detail.id,
+            equipmentId,
+            quantity,
+            borrowDate,
+            returnDate,
+          },
+        });
+
+        if (detail.status === 'approved') {
+          const expiresAt = new Date(now);
+          expiresAt.setDate(expiresAt.getDate() + 2);
+
+          await tx.equipmentBooking.createMany({
+            data: tagIds.map((equipmentTagId) => ({
+              detailId: detail.id,
+              requestItemId: item.id,
+              equipmentId,
+              equipmentTagId,
+              equipmentCategoryId: equipment.category.mainCategoryId,
+              bookingDate: borrowDate,
+              returnDate,
+              expiresAt,
+              status: 'approved' as const,
+            })),
+          });
+        }
+
+        const updatedAt = new Date();
+
+        await tx.equipmentDetail.update({
+          where: { id: detail.id },
+          data: { updatedAt },
+        });
+        await tx.borrowRequest.update({
+          where: { id: requestId },
+          data: { updatedAt },
+        });
+
+        return tx.equipmentRequestItem.findUniqueOrThrow({
+          where: { id: item.id },
+          include: { bookings: true },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('รายการอุปกรณ์ซ้ำกับรายการที่มีอยู่');
+      }
+
+      throw error;
+    }
+
+    if (result.bookings.length) {
+      await Promise.all([
+        this.redis.delPattern('equipment:*'),
+        this.redis.delPattern('category:*'),
+      ]);
+      this.equpmentSocket.notifyEquipmentUpdated();
+    }
+
+    this.requestGateway.notifyRequestUpdated(requestId);
+
+    return result;
+  }
+
+  async deleteEquipmentItem(requestId: string, itemId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "BorrowRequest"
+        WHERE "id" = ${requestId} FOR UPDATE
+      `;
+
+      const item = await tx.equipmentRequestItem.findFirst({
+        where: { id: itemId, detail: { requestId } },
+        include: { detail: true, bookings: true },
+      });
+
+      if (!item) throw new NotFoundException('ไม่พบรายการอุปกรณ์ในคำขอนี้');
+
+      const status = item.detail.status;
+
+      if (status !== 'pending_staff' && status !== 'approved') {
+        throw new ConflictException('สถานะนี้ไม่สามารถลบรายการอุปกรณ์ได้');
+      }
+
+      const [itemCount, setCount] = await Promise.all([
+        tx.equipmentRequestItem.count({ where: { detailId: item.detailId } }),
+        tx.equipmentSetRequestItem.count({
+          where: { detailId: item.detailId },
+        }),
+      ]);
+
+      if (itemCount + setCount <= 1) {
+        throw new ConflictException(
+          'ไม่สามารถลบรายการสุดท้ายของคำขออุปกรณ์ได้',
+        );
+      }
+
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${item.equipmentId}))`;
+
+      if (status === 'approved') {
+        if (
+          item.bookings.length !== item.quantity ||
+          item.bookings.some((booking) => booking.status !== 'approved')
+        ) {
+          throw new ConflictException(
+            'ข้อมูลการจองของรายการนี้ยังไม่พร้อมสำหรับการลบ',
+          );
+        }
+
+        await tx.equipmentBooking.deleteMany({
+          where: {
+            requestItemId: item.id,
+            detailId: item.detailId,
+            status: 'approved',
+          },
+        });
+      } else if (item.bookings.length) {
+        throw new ConflictException(
+          'รายการรออนุมัติมีข้อมูลการจอง กรุณาตรวจสอบก่อนลบ',
+        );
+      }
+
+      await tx.equipmentRequestItem.delete({ where: { id: item.id } });
+
+      const updatedAt = new Date();
+
+      await tx.equipmentDetail.update({
+        where: { id: item.detailId },
+        data: { updatedAt },
+      });
+
+      await tx.borrowRequest.update({
+        where: { id: requestId },
+        data: { updatedAt },
+      });
+
+      return { id: item.id, requestId, releasedBookings: item.bookings.length };
+    });
+
+    if (result.releasedBookings > 0) {
+      await Promise.all([
+        this.redis.delPattern('equipment:*'),
+        this.redis.delPattern('category:*'),
+      ]);
+      this.equpmentSocket.notifyEquipmentUpdated();
+    }
+
+    this.requestGateway.notifyRequestUpdated(requestId);
+
+    return { id: result.id, requestId, deleted: true };
   }
 
   async markRequestRead(requestId: string) {

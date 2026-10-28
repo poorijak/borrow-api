@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsUUID, Min } from 'class-validator';
 
-export class ReplaceEquipmentItemDto {
+export class CustomEquipmentItemDto {
   @ApiProperty({
     description: 'รหัสอุปกรณ์ที่จะใช้แทนรายการเดิม',
     format: 'uuid',

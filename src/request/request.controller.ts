@@ -1,4 +1,5 @@
-import { ReplaceEquipmentItemDto } from './dto/replace-equipment-item.dto';
+import { AddEquipmentItemDto } from './dto/add-equipment-item.dto';
+import { CustomEquipmentItemDto } from './dto/replace-equipment-item.dto';
 import { RequestUsageDto } from './dto/request-usage.dto';
 import { ApproveRequestDto } from './dto/approve-request.dto';
 import { RoleGuard } from '@/common/guards/role.guard';
@@ -7,9 +8,11 @@ import { Role } from '@/admin/role.enum';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -53,7 +56,7 @@ export class RequestController {
   @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiParam({ name: 'requestId', description: 'Request ID' })
   @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
-  @ApiBody({ type: ReplaceEquipmentItemDto })
+  @ApiBody({ type: CustomEquipmentItemDto })
   @ApiResponse({
     status: 200,
     description:
@@ -67,9 +70,56 @@ export class RequestController {
   replaceEquipmentItem(
     @Param('requestId') requestId: string,
     @Param('itemId') itemId: string,
-    @Body() body: ReplaceEquipmentItemDto,
+    @Body() body: CustomEquipmentItemDto,
   ) {
     return this.requestService.replaceEquipmentItem(requestId, itemId, body);
+  }
+
+  @Post(':requestId/equipment-items')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'requestId', description: 'Request ID' })
+  @ApiBody({ type: AddEquipmentItemDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Add an equipment item and allocate bookings when approved',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'อุปกรณ์ จำนวน หรือช่วงวันไม่ถูกต้อง',
+  })
+  @ApiResponse({ status: 404, description: 'ไม่พบรายละเอียดคำขออุปกรณ์' })
+  @ApiResponse({
+    status: 409,
+    description: 'สถานะไม่ถูกต้อง รายการซ้ำ หรืออุปกรณ์ว่างไม่พอ',
+  })
+  addEquipmentItem(
+    @Param('requestId') requestId: string,
+    @Body() body: AddEquipmentItemDto,
+  ) {
+    return this.requestService.addEquipmentItem(requestId, body);
+  }
+
+  @Delete(':requestId/equipment-items/:itemId')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiParam({ name: 'requestId', description: 'Request ID' })
+  @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Delete an equipment item and release its approved bookings',
+  })
+  @ApiResponse({ status: 404, description: 'ไม่พบรายการในคำขอ' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'สถานะไม่ถูกต้อง ข้อมูล booking ไม่พร้อม หรือเป็นรายการสุดท้าย',
+  })
+  deleteEquipmentItem(
+    @Param('requestId') requestId: string,
+    @Param('itemId') itemId: string,
+  ) {
+    return this.requestService.deleteEquipmentItem(requestId, itemId);
   }
 
   @Get('admin')
