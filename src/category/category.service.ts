@@ -311,7 +311,7 @@ export class CategoryService {
 
     if (cate.mainImage) {
       try {
-        await this.r2.deleteImage(cate.mainImage);
+        await this.r2.deleteObject(cate.mainImage);
       } catch (err) {
         console.warn('R2 delete failed:', err);
       }

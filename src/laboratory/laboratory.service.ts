@@ -256,7 +256,7 @@ export class LaboratoryService {
     }
 
     if (existingLaboratory.image) {
-      await this.r2.deleteImage(existingLaboratory.image);
+      await this.r2.deleteObject(existingLaboratory.image);
     }
 
     const deleted = await this.prisma.laboratory.delete({ where: { id } });

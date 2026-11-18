@@ -429,7 +429,7 @@ export class EquipmentSetService {
 
     if (existingEquipmentSet.mainImage?.trim()) {
       try {
-        await this.r2.deleteImage(existingEquipmentSet.mainImage);
+        await this.r2.deleteObject(existingEquipmentSet.mainImage);
       } catch (err) {
         console.error('Failed to delete equipment set image from R2:', err);
       }

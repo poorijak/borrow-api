@@ -757,7 +757,7 @@ export class EquipmentService {
     const updated = await this.prisma.equipment.delete({ where: { id } });
 
     if (existingEquipment.mainImage) {
-      await this.r2.deleteImage(existingEquipment.mainImage);
+      await this.r2.deleteObject(existingEquipment.mainImage);
     }
 
     await this.redis.delPattern('equipment:*');

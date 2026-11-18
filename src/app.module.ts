@@ -20,6 +20,9 @@ import { RequestModule } from './request/request.module';
 import { RedisModule } from './redis/redis.module';
 import { EquipmentSetModule } from './equipment-set/equipment-set.module';
 import { BullModule } from '@nestjs/bullmq';
+import { DocumentsModule } from './documents/documents.module';
+import { SearchModule } from './search/search.module';
+import { ConversationModule } from './conversation/conversation.module';
 
 @Module({
   imports: [
@@ -60,6 +63,9 @@ import { BullModule } from '@nestjs/bullmq';
     ApprovalModule,
     RequestModule,
     EquipmentSetModule,
+    DocumentsModule,
+    SearchModule,
+    ConversationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

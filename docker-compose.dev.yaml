@@ -4,11 +4,11 @@ networks:
 
 services:
   pgdb:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: borrow-pgdb
     restart: unless-stopped
     ports:
-      - "5630:5432"
+      - '5630:5432'
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -17,7 +17,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 20
@@ -29,11 +29,11 @@ services:
     container_name: borrow-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -48,8 +48,8 @@ services:
     container_name: borrow-api
     working_dir: /app
     ports:
-      - "3001:3000"
-      - "5555:5555"
+      - '3001:3000'
+      - '5555:5555'
     volumes:
       - ./src:/app/src
       - ./prisma:/app/prisma
@@ -62,10 +62,10 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgdb:5432/${POSTGRES_DB}?schema=public"
+      DATABASE_URL: 'postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgdb:5432/${POSTGRES_DB}?schema=public'
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_USEPOLLING: 'true'
       NODE_ENV: development
       TZ: Asia/Bangkok
     command: >

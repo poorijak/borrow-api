@@ -1,16 +1,34 @@
 import {
   DeleteObjectCommand,
   PutObjectCommand,
+  PutObjectCommandInput,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
 
+export interface UploadToR2Input {
+  key: string;
+  body: PutObjectCommandInput['Body'];
+  contentType?: string;
+  contentLength?: number;
+  contentDisposition?: string;
+  cacheControl?: string;
+  metadata?: Record<string, string>;
+}
+
+export interface UploadToR2Result {
+  key: string;
+  publicUrl?: string;
+}
+
 @Injectable()
 export class R2Service {
   private s3: S3Client;
   private bucket = process.env.R2_BUCKET;
+  private readonly publicBaseUrl =
+    process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '');
 
   constructor() {
     const accountId = process.env.R2_ACCOUNT_ID;
@@ -50,7 +68,24 @@ export class R2Service {
     };
   }
 
-  async deleteImage(key: string) {
+  async uploadDocument(input: UploadToR2Input): Promise<UploadToR2Result> {
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: input.key,
+        Body: input.body,
+        ContentType: input.contentType,
+        ContentLength: input.contentLength,
+        ContentDisposition: input.contentDisposition,
+        CacheControl: input.cacheControl,
+        Metadata: input.metadata,
+      }),
+    );
+
+    return { key: input.key, publicUrl: this.getPublicUrl(input.key) };
+  }
+
+  async deleteObject(key: string) {
     await this.s3.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
@@ -58,5 +93,15 @@ export class R2Service {
       }),
     );
     return { success: true };
+  }
+
+  getPublicUrl(key: string): string | undefined {
+    if (!this.publicBaseUrl) {
+      return undefined;
+    }
+
+    const encodedKey = key.split('/').map(encodeURIComponent).join('/');
+
+    return `${this.publicBaseUrl}/${encodedKey}`;
   }
 }
