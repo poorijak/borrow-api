@@ -56,6 +56,7 @@ export class EmbedService {
       event: 'JINA_START',
       service: 'api',
       traceId,
+      embeddingModel,
       startedAt: new Date(startedAt).toISOString(),
       inFlight: ++this.inFlight,
     });
@@ -104,6 +105,10 @@ export class EmbedService {
         event: 'JINA_END',
         service: 'api',
         traceId,
+        embeddingModel:
+          embeddingModel === EmbeddingModel.JINA_EMBEDDINGS_V4
+            ? 'jina-embeddings-v4'
+            : 'jina-clip-v2',
         outcome,
         status: response?.status ?? null,
         upstreamRequestId: response?.headers.get('x-request-id') ?? null,
