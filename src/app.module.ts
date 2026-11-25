@@ -23,6 +23,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { DocumentsModule } from './documents/documents.module';
 import { SearchModule } from './search/search.module';
 import { ConversationModule } from './conversation/conversation.module';
+import { PapedAiModule } from './paped-ai/paped-ai.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { ConversationModule } from './conversation/conversation.module';
     DocumentsModule,
     SearchModule,
     ConversationModule,
+    PapedAiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

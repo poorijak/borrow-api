@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ALTER COLUMN "embeddingModel" SET DEFAULT 'JINA_EMBEDDINGS_V4';

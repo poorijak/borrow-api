@@ -105,6 +105,24 @@ export class EquipmentService {
     return created;
   }
 
+  async findEquipmentCards(equipmentIds: string[]) {
+    const ids = [...new Set(equipmentIds)];
+
+    if (!ids.length) return [];
+
+    return await this.prisma.equipment.findMany({
+      where: {
+        id: { in: ids },
+        status: 'active',
+      },
+      select: {
+        id: true,
+        title: true,
+        mainImage: true,
+      },
+    });
+  }
+
   async updateData(id: string, data: Prisma.EquipmentUpdateInput) {
     const existingEquipment = await this.prisma.equipment.findUnique({
       where: {
@@ -127,6 +145,31 @@ export class EquipmentService {
     return updated;
   }
 
+  async searchEquipmentByName(search: string) {
+    if (typeof search !== 'string' || !search.trim() || search.length > 120) {
+      throw new BadRequestException('คำค้นต้องมี 1–120 ตัวอักษร');
+    }
+    const normalized = search
+      .trim()
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/แคนนอน/g, 'canon')
+      .replace(/โซนี่/g, 'sony');
+    const keywords = [...new Set(normalized.split(/\s+/))];
+    const rows = await this.prisma.equipment.findMany({
+      where: {
+        status: 'active',
+        AND: keywords.map((keyword) => ({
+          title: { contains: keyword, mode: 'insensitive' as const },
+        })),
+      },
+      select: { id: true, title: true },
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      take: 6,
+    });
+    return { candidates: rows.slice(0, 5), hasMore: rows.length > 5 };
+  }
+
   async getTagAvailability(query: GetEquipmentTagAvailabilityQuery) {
     const { borrowDate, endDate } = query;
     if (
@@ -144,6 +187,7 @@ export class EquipmentService {
     const take = 10;
     const where: Prisma.EquipmentWhereInput = {
       status: 'active',
+      ...(query.equipmentId ? { id: query.equipmentId } : {}),
       ...(search
         ? {
             OR: [

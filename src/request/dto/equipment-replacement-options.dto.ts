@@ -1,8 +1,20 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsDate,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetEquipmentTagAvailabilityQuery {
+  @ApiPropertyOptional({ format: 'uuid', description: 'กรองอุปกรณ์ตาม ID' })
+  @IsOptional()
+  @IsUUID()
+  equipmentId?: string;
+
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @Type(() => Number)

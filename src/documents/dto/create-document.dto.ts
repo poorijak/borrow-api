@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsEnum, IsOptional, IsString, IsUUID, Length } from 'class-validator';
-import { DocumentsType } from '@prisma/client';
+import { DocumentsType, EmbeddingModel } from '@prisma/client';
 
 export class CreateDocumentDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -17,6 +17,10 @@ export class CreateDocumentDto {
   @IsOptional()
   @IsUUID()
   laboratoryId?: string;
+
+  @IsOptional()
+  @IsEnum(EmbeddingModel)
+  embeddingModel: EmbeddingModel = EmbeddingModel.JINA_EMBEDDINGS_V4;
 
   @IsOptional()
   @IsEnum(DocumentsType)

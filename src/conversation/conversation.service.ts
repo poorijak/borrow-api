@@ -2,43 +2,81 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SendMessageDto } from './dto/send-message.dto';
+import { FindConversationsDto } from './dto/find-conversations.dto';
 import { Prisma } from '@prisma/client';
 import { SearchService } from '../search/search.service';
 import type { ChatHistoryMessage } from '../search/search.types';
+import { EquipmentService } from '../equipment/equipment.service';
 
 @Injectable()
 export class ConversationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly search: SearchService,
+    private readonly equipment: EquipmentService,
   ) {}
 
-  list() {
-    return this.prisma.conversations.findMany({
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-    });
+  private requireUserId(userId: string) {
+    if (!userId?.trim()) throw new UnauthorizedException();
   }
 
-  createRoom() {
-    return this.prisma.conversations.create({ data: {} });
+  list(userId: string, { page, limit } = new FindConversationsDto()) {
+    this.requireUserId(userId);
+    return this.prisma.conversations
+      .findMany({
+        where: { userId },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit + 1,
+      })
+      .then((rows) => ({
+        data: rows.slice(0, limit),
+        meta: { page, limit, hasNextPage: rows.length > limit },
+      }));
   }
 
-  async message(id: string) {
-    await this.room(id);
+  createRoom(userId: string) {
+    this.requireUserId(userId);
+    return this.prisma.conversations.create({ data: { userId } });
+  }
+
+  async message(id: string, userId: string) {
+    await this.room(id, userId);
 
     const message = await this.prisma.conversation_messages.findMany({
       where: { conversationId: id },
       orderBy: { sequence: 'asc' },
     });
 
-    return message;
+    return this.withEquipmentCards(message);
   }
 
-  async room(id: string) {
-    const room = await this.prisma.conversations.findUnique({ where: { id } });
+  private async withEquipmentCards<T extends { equipmentIds: string[] }>(
+    messages: T[],
+  ) {
+    const ids = messages.flatMap((message) => message.equipmentIds ?? []);
+    const cards = ids.length
+      ? await this.equipment.findEquipmentCards(ids)
+      : [];
+    const byId = new Map(cards.map((card) => [card.id, card]));
+    return messages.map((message) => ({
+      ...message,
+      equipmentCards: (message.equipmentIds ?? []).flatMap((id) => {
+        const card = byId.get(id);
+        return card ? [card] : [];
+      }),
+    }));
+  }
+
+  async room(id: string, userId: string) {
+    this.requireUserId(userId);
+    const room = await this.prisma.conversations.findFirst({
+      where: { id, userId },
+    });
 
     if (!room) {
       throw new NotFoundException('ไม่พบห้องสนทนานี้');
@@ -46,8 +84,8 @@ export class ConversationService {
     return room;
   }
 
-  async send(id: string, input: SendMessageDto) {
-    const room = await this.room(id);
+  async send(id: string, input: SendMessageDto, userId: string) {
+    const room = await this.room(id, userId);
     const where = {
       conversationId: id,
       clientRequestId: input.clientRequestId,
@@ -62,8 +100,13 @@ export class ConversationService {
         'Request ID already used for a different message',
       );
     }
-    if (user && assistant)
-      return { userMessage: user, assistantMessage: assistant };
+    if (user && assistant) {
+      const [userMessage, assistantMessage] = await this.withEquipmentCards([
+        user,
+        assistant,
+      ]);
+      return { userMessage, assistantMessage };
+    }
 
     if (!user) {
       user = await this.prisma.conversation_messages.upsert({
@@ -115,6 +158,7 @@ export class ConversationService {
           ...where,
           role: 'ASSISTANT',
           content: result.answer,
+          equipmentIds: [...new Set(result.equipmentIds)],
           sources: result.sources as unknown as Prisma.InputJsonValue,
         },
         update: {},
@@ -135,6 +179,10 @@ export class ConversationService {
       });
       return message;
     });
-    return { userMessage: user, assistantMessage: reply };
+    const [userMessage, assistantMessage] = await this.withEquipmentCards([
+      user,
+      reply,
+    ]);
+    return { userMessage, assistantMessage };
   }
 }

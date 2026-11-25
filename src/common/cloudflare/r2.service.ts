@@ -1,11 +1,17 @@
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { Readable } from 'node:stream';
 import sharp from 'sharp';
 
 export interface UploadToR2Input {
@@ -83,6 +89,28 @@ export class R2Service {
     );
 
     return { key: input.key, publicUrl: this.getPublicUrl(input.key) };
+  }
+
+  async getObjectStream(key: string) {
+    try {
+      const object = await this.s3.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      if (!(object.Body instanceof Readable)) {
+        throw new BadGatewayException('ไม่สามารถอ่านไฟล์จาก R2 ได้');
+      }
+      return { stream: object.Body, length: object.ContentLength };
+    } catch (error: unknown) {
+      if (
+        error instanceof Error &&
+        (error.name === 'NoSuchKey' ||
+          (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+            ?.httpStatusCode === 404)
+      ) {
+        throw new NotFoundException('ไม่พบไฟล์ PDF ใน R2');
+      }
+      throw new BadGatewayException('ไม่สามารถโหลดไฟล์จาก R2 ได้');
+    }
   }
 
   async deleteObject(key: string) {

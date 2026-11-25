@@ -1,5 +1,6 @@
 networks:
   borrow-api-network:
+    name : borrow-network
     driver: bridge
 
 services:
@@ -43,8 +44,8 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: builder
+      dockerfile: Dockerfile.dev
+      target: development
     container_name: borrow-api
     working_dir: /app
     ports:
@@ -77,7 +78,6 @@ services:
 
     networks:
       - borrow-api-network
-
 volumes:
   pg_data:
   redis_data:

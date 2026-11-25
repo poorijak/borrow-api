@@ -11,10 +11,11 @@ export interface SearchMatch {
   pageStart: number;
   pageEnd: number;
   score: number;
+  equipmentId: string | null;
 }
 
 export interface SearchPlan {
-  intent: 'SEARCH' | 'COMPARE' | 'CLARIFY';
+  intent: 'SEARCH' | 'COMPARE' | 'CLARIFY' | 'TOOLS';
   devices: string[];
   rewrittenQuestion: string;
   topics: string[];

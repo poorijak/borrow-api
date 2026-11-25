@@ -74,10 +74,11 @@ model User {
   borrowedQTY  Int      @default(0)
   overDueQTY   Int      @default(0)
 
-  role        UserRole     @default(student)
-  accounts    Account[]
-  bags        BorrowBag[]
-  userProfile UserProfile?
+  role          UserRole        @default(student)
+  accounts      Account[]
+  bags          BorrowBag[]
+  userProfile   UserProfile?
+  conversations conversations[]
 
   @@index([role])
 }
@@ -503,6 +504,11 @@ enum DocumentsType {
   ADMIN_NOTE
 }
 
+enum EmbeddingModel {
+  JINA_CLIP_V2
+  JINA_EMBEDDINGS_V4
+}
+
 model documents {
   id                        String                      @id @unique @default(uuid())
   title                     String
@@ -512,7 +518,7 @@ model documents {
   sizeBytes                 BigInt
   fileHash                  String
   pageCount                 Int?
-  embeddingModel            String                      @default("jina-embeddings-v4")
+  embeddingModel            EmbeddingModel              @default(JINA_EMBEDDINGS_V4)
   documentType              DocumentsType               @default(MANUFACTURER_MANUAL)
   equipmentId               String?
   equipment                 Equipment?                  @relation(fields: [equipmentId], references: [id])
@@ -532,9 +538,9 @@ model documents {
 }
 
 model documents_chunk {
-  id             String                @id @unique @default(uuid())
+  id             String                      @id @unique @default(uuid())
   documentId     String
-  document       documents             @relation(references: [id], fields: [documentId], onDelete: Cascade)
+  document       documents                   @relation(references: [id], fields: [documentId], onDelete: Cascade)
   chunkIndex     Int
   content        String
   embeddingText  String
@@ -542,9 +548,9 @@ model documents_chunk {
   pageStart      Int
   pageEnd        Int
   sourceMetadata Json?
-  sourceType     SourceType            @default(TEXT)
+  sourceType     SourceType                  @default(TEXT)
   embedding      Unsupported("vector(1024)")
-  createdAt      DateTime              @default(now())
+  createdAt      DateTime                    @default(now())
 
   @@unique([documentId, pageStart, pageEnd, chunkIndex])
   @@index([documentId])
@@ -575,6 +581,8 @@ enum ConversationMessageRole {
 
 model conversations {
   id        String                  @id @default(uuid())
+  userId    String?
+  user      User?                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String                  @default("บทสนทนาใหม่")
   summary   String?
   createdAt DateTime                @default(now())
@@ -582,6 +590,7 @@ model conversations {
   messages  conversation_messages[]
 
   @@index([updatedAt, id])
+  @@index([userId, updatedAt, id])
 }
 
 model conversation_messages {
@@ -591,10 +600,17 @@ model conversation_messages {
   sequence        Int                     @unique @default(autoincrement())
   role            ConversationMessageRole
   content         String
+  equipmentIds    String[]                @default([])
   clientRequestId String?
   sources         Json?
   createdAt       DateTime                @default(now())
 
   @@unique([conversationId, clientRequestId, role])
   @@index([conversationId, sequence])
+}
+
+model papedAI {
+  id              String         @id @default(uuid())
+  activeEmbedding EmbeddingModel @default(JINA_EMBEDDINGS_V4)
+  updatedAt       DateTime       @updatedAt
 }

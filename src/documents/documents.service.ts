@@ -1,15 +1,26 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  StreamableFile,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from 'prisma/prisma.service';
-import { documents, Equipment, Laboratory } from '@prisma/client';
+import {
+  documents,
+  EmbeddingModel,
+  Equipment,
+  Laboratory,
+  Prisma,
+} from '@prisma/client';
 import { R2Service } from '@/common/cloudflare/r2.service';
 import { DocumentProducer } from '@/queue/producers/document.producer';
+import { FindDocumentsDto } from './dto/find-documents.dto';
+import { UpdateDocumentDto } from './dto/update-document.dto';
+import { DocumentsGateway } from './documents.gateway';
 
 export interface PdfUploadFile {
   originalname: string;
@@ -26,7 +37,166 @@ export class DocumentsService {
     private readonly prisma: PrismaService,
     private readonly r2: R2Service,
     private readonly documentProducer: DocumentProducer,
+    private readonly documentsGateway: DocumentsGateway,
   ) {}
+
+  async getProgress(documentId: string) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id: documentId },
+      select: { status: true },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+
+    if (document.status === 'READY' || document.status === 'FAILED') {
+      return {
+        documentId,
+        state: document.status === 'READY' ? 'completed' : 'failed',
+        progress: document.status === 'READY' ? 100 : 0,
+      };
+    }
+    return this.documentProducer.getProgress(documentId);
+  }
+
+  async findDocuments({
+    page = 1,
+    limit = 10,
+    equipmentId,
+    documentType,
+  }: FindDocumentsDto) {
+    const where: Prisma.documentsWhereInput = { equipmentId, documentType };
+    const [documents, totalCount] = await this.prisma.$transaction([
+      this.prisma.documents.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          originalFilename: true,
+          sizeBytes: true,
+          pageCount: true,
+          embeddingModel: true,
+          documentType: true,
+          equipmentId: true,
+          labId: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          equipment: { select: { id: true, title: true } },
+          laboratory: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.documents.count({ where }),
+    ]);
+
+    return {
+      data: documents.map((document) => ({
+        ...document,
+        sizeBytes: document.sizeBytes.toString(),
+      })),
+      meta: {
+        totalCount,
+        page,
+        limit,
+        totalPage: Math.ceil(totalCount / limit),
+      },
+    };
+  }
+
+  async findDocument(id: string) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id },
+      include: {
+        equipment: { select: { id: true, title: true } },
+        laboratory: { select: { id: true, name: true } },
+      },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+    return { ...document, sizeBytes: document.sizeBytes.toString() };
+  }
+
+  async downloadPdf(id: string) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id },
+      select: { storageKey: true, originalFilename: true },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+
+    const { stream, length } = await this.r2.getObjectStream(
+      document.storageKey,
+    );
+    return new StreamableFile(stream, {
+      type: 'application/pdf',
+      disposition: `inline; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(document.originalFilename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+      length,
+    });
+  }
+
+  async retryJob(documentId: string) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id: documentId },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+
+    const result = await this.documentProducer.retryJob(document.id);
+    this.documentsGateway.notifyDocumentUpdated(document.id);
+    return result;
+  }
+
+  async deleteDocument(id: string) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id },
+      select: { storageKey: true, status: true },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+    if (document.status === 'PROCESSING') {
+      throw new ConflictException('เอกสารกำลังประมวลผล กรุณารอให้เสร็จก่อนลบ');
+    }
+    await this.documentProducer.removeDocumentJob(id);
+    await this.r2.deleteObject(document.storageKey);
+    await this.prisma.documents.delete({ where: { id } });
+    this.documentsGateway.notifyDocumentUpdated(id);
+    return { success: true };
+  }
+
+  async updateDocument(id: string, body: UpdateDocumentDto) {
+    const document = await this.prisma.documents.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
+    if (body.equipmentId && body.laboratoryId) {
+      throw new BadRequestException('เลือกผูกอุปกรณ์หรือห้องได้อย่างเดียว');
+    }
+    if (body.equipmentId) {
+      const equipment = await this.prisma.equipment.findUnique({
+        where: { id: body.equipmentId },
+        select: { id: true },
+      });
+      if (!equipment) throw new NotFoundException('ไม่พบอุปกรณ์นี้');
+    }
+    if (body.laboratoryId) {
+      const lab = await this.prisma.laboratory.findUnique({
+        where: { id: body.laboratoryId },
+        select: { id: true },
+      });
+      if (!lab) throw new NotFoundException('ไม่พบห้องนี้');
+    }
+    await this.prisma.documents.update({
+      where: { id },
+      data: {
+        title: body.title,
+        equipmentId: body.laboratoryId ? null : body.equipmentId,
+        labId: body.equipmentId ? null : body.laboratoryId,
+        ...(body.documentType !== undefined
+          ? { documentType: body.documentType }
+          : {}),
+      },
+    });
+    this.documentsGateway.notifyDocumentUpdated(id);
+    return this.findDocument(id);
+  }
 
   async uploadDocument(
     file: PdfUploadFile,
@@ -34,6 +204,7 @@ export class DocumentsService {
     equipmentId?: string,
     laboratoryId?: string,
     documentType: 'MANUFACTURER_MANUAL' | 'ADMIN_NOTE' = 'MANUFACTURER_MANUAL',
+    embeddingModel: EmbeddingModel = EmbeddingModel.JINA_EMBEDDINGS_V4,
   ) {
     if (
       typeof title !== 'string' ||
@@ -70,7 +241,7 @@ export class DocumentsService {
       });
 
       if (!equipment) {
-        throw new NotFoundException('ไม่พบอุปกรณ์นี้');
+        throw new NotFoundException('ไม่พบอุปกรณ์นีh');
       }
     }
 
@@ -113,7 +284,7 @@ export class DocumentsService {
           sizeBytes: BigInt(file.buffer.length),
           fileHash: createHash('sha256').update(file.buffer).digest('hex'),
           status: 'UPLOADED',
-          embeddingModel: 'jina-embeddings-v4',
+          embeddingModel,
           equipmentId: equipment?.id,
           labId: lab?.id,
           documentType,
@@ -133,7 +304,7 @@ export class DocumentsService {
     }
 
     await this.documentProducer.addSendProcessingDocument(document.id);
-
+    this.documentsGateway.notifyDocumentUpdated(document.id);
     return { ...document, sizeBytes: document.sizeBytes.toString() };
   }
 }

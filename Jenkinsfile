@@ -83,7 +83,7 @@ pipeline {
 
                     docker.withRegistry('https://index.docker.io/v1/', DOCKER_HUB_CREDENTIALS_ID) {
                         echo "Building image: ${DOCKER_REPO}:${env.IMAGE_TAG}"
-                        def customImage = docker.build("${DOCKER_REPO}:${env.IMAGE_TAG}", '--target production .')
+                        def customImage = docker.build("${DOCKER_REPO}:${env.IMAGE_TAG}", '--file Dockerfile --target production .')
 
                         echo 'Pushing images to Docker Hub...'
                         customImage.push()
