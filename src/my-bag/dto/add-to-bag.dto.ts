@@ -1,5 +1,6 @@
 import { TimeSlot } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { normalizeBagDate } from '@/common/libs/bag-date';
 import { IsDate, IsIn, IsOptional, IsString } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -41,7 +42,9 @@ export class AddToBagDto {
     description: 'วันที่เริ่มใช้งาน / วันที่ยืม',
   })
   @IsOptional()
-  @Type(() => Date)
+  @Transform(({ value, obj }) =>
+    normalizeBagDate(value, obj.labId ? 'lab' : 'start'),
+  )
   @IsDate()
   startDate?: Date;
 
@@ -50,7 +53,7 @@ export class AddToBagDto {
     description: 'วันที่คืน',
   })
   @IsOptional()
-  @Type(() => Date)
+  @Transform(({ value }) => normalizeBagDate(value, 'end'))
   @IsDate()
   endDate?: Date;
 

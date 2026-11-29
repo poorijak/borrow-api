@@ -8,6 +8,7 @@ import {
   Query,
   Delete,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { LaboratoryService } from './laboratory.service';
 import { ZodValidationPipe } from 'src/common/pipe/zod-validator';
@@ -19,11 +20,19 @@ import {
 } from '@/schemas';
 import { GetLabAvailableQueryDto } from './dto/get-lab-available-query.dto';
 import { GetLaboratoryQueryDto } from './dto/get-laboratory-query.dto';
+import { GetMonthlyLaboratoryAvailableQueryDto } from './dto/get-monthly-laboratory-available-query.dto';
+import { MonthlyLaboratoryAvailabilityEntity } from './entities/monthly-laboratory-available.entity';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';
 import { Role } from 'src/admin/role.enum';
-import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+  ApiOperation,
+} from '@nestjs/swagger';
 import {
   LaboratoryAdminEntity,
   LaboratoryEntity,
@@ -85,6 +94,27 @@ export class LaboratoryController {
   })
   getLabAvailable(@Query() query: GetLabAvailableQueryDto) {
     return this.laboratoryService.getLaboratoryWithAvailable(query);
+  }
+
+  @Get(':laboratoryId/monthly-availability')
+  @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
+  @ApiParam({ name: 'laboratoryId', type: String, format: 'uuid' })
+  @ApiResponse({ status: 200, type: MonthlyLaboratoryAvailabilityEntity })
+  @ApiResponse({
+    status: 400,
+    description: 'UUID หรือเดือน YYYY-MM ไม่ถูกต้อง',
+  })
+  @ApiResponse({ status: 401, description: 'ยังไม่ได้เข้าสู่ระบบ' })
+  @ApiResponse({ status: 403, description: 'ไม่มีสิทธิ์ใช้งาน' })
+  @ApiResponse({ status: 404, description: 'ไม่พบห้องปฏิบัติการที่เปิดใช้งาน' })
+  getMonthlyLaboratoryAvailable(
+    @Param('laboratoryId', ParseUUIDPipe) laboratoryId: string,
+    @Query() query: GetMonthlyLaboratoryAvailableQueryDto,
+  ): Promise<MonthlyLaboratoryAvailabilityEntity> {
+    return this.laboratoryService.getMonthlyLaboratoryAvailable(
+      laboratoryId,
+      query.month,
+    );
   }
 
   @Get('admin')

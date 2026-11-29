@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Param,
+  ParseUUIDPipe,
   Query,
   Patch,
   Delete,
@@ -21,7 +22,6 @@ import {
   updateEquipmentTagStatusSchema,
   type UpdateEquipmentTagStatusValue,
 } from '@/schemas';
-import { GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
 import { GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
 import {
   EquipmentEntity,
@@ -31,7 +31,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/role.decorator';
 import { Role } from 'src/admin/role.enum';
-import { ApiBody, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import {
   CategoriesResponse,
   CategoryDetailResponse,
@@ -122,24 +122,15 @@ export class EquipmentController {
     return this.equipmentService.getEquipmentTag(id);
   }
 
-  @Get(':categoryId/available')
-  @ApiParam({
-    name: 'categoryId',
-    type: String,
-    description: 'Category Id',
-    example: 'cat-lens-001',
-  })
-  @ApiResponse({
-    status: 200,
-    type: CategoryDetailResponse,
-    description: 'Get available equipment by category ID and date range',
-  })
+  @Get(':equipmentId/tag-availability')
   @Roles(Role.ADMIN, Role.INSTRUCTOR, Role.MODERATOR, Role.STUDENT)
-  async findEquipmentAvalible(
-    @Param('categoryId') categoryId: string,
-    @Query() query: GetEquipmentAvailableQuery,
+  @ApiParam({ name: 'equipmentId', format: 'uuid' })
+  @ApiQuery({ name: 'month', type: String, example: '2026-11' })
+  getMonthlyTagAvailability(
+    @Param('equipmentId', ParseUUIDPipe) equipmentId: string,
+    @Query('month') month: string,
   ) {
-    return this.equipmentService.getEquipmentAvailable(categoryId, query);
+    return this.equipmentService.getMonthlyTagAvailability(equipmentId, month);
   }
 
   @Get(':categoryId')

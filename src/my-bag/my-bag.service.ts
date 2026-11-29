@@ -108,10 +108,7 @@ export class MyBagService {
           throw new BadRequestException('ห้องปฏิบัติการนี้ถูกจองไปแล้ว');
         }
 
-        const utcDate = new Date(startDate);
-        utcDate.setUTCHours(0, 0, 0, 0);
-
-        await this.upsertLabItem(myBag.id, labId, utcDate, slot);
+        await this.upsertLabItem(myBag.id, labId, startDate, slot);
       } catch (error) {
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&

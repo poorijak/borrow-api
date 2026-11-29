@@ -14,7 +14,6 @@ import {
 import { PrismaService } from 'prisma/prisma.service';
 import { R2Service } from 'src/common/cloudflare/r2.service';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
-import { type GetEquipmentAvailableQuery } from './dto/get-equipment-available-query.dto';
 import { type GetEquipmentsQueryDto } from './dto/get-equipments-query.dto';
 import {
   CreateEquipmentTagValue,
@@ -25,6 +24,7 @@ import { RedisService } from '@/redis/redis.service';
 import { EquipmentGateway } from './equipment.gateway';
 import { Cron } from '@nestjs/schedule';
 import { overduePickupWhere } from '@/common/libs/equipment-overdue';
+import dayjs from '@/common/libs/day';
 
 @Injectable()
 export class EquipmentService {
@@ -110,7 +110,7 @@ export class EquipmentService {
 
     if (!ids.length) return [];
 
-    return await this.prisma.equipment.findMany({
+    const equipment = await this.prisma.equipment.findMany({
       where: {
         id: { in: ids },
         status: 'active',
@@ -119,8 +119,20 @@ export class EquipmentService {
         id: true,
         title: true,
         mainImage: true,
+        category: {
+          select: {
+            id: true,
+            title: true,
+            mainCategory: { select: { id: true, title: true } },
+          },
+        },
       },
     });
+    return equipment.map(({ category, ...item }) => ({
+      ...item,
+      subCategory: { id: category.id, title: category.title },
+      category: category.mainCategory,
+    }));
   }
 
   async updateData(id: string, data: Prisma.EquipmentUpdateInput) {
@@ -168,6 +180,84 @@ export class EquipmentService {
       take: 6,
     });
     return { candidates: rows.slice(0, 5), hasMore: rows.length > 5 };
+  }
+
+  async getMonthlyTagAvailability(equipmentId: string, month: string) {
+    if (
+      typeof month !== 'string' ||
+      month.length !== 7 ||
+      !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)
+    ) {
+      throw new BadRequestException('ระบุเดือนในรูปแบบ YYYY-MM');
+    }
+
+    const start = dayjs.tz(`${month}-01`);
+    const end = start.add(1, 'month');
+    const [equipment, overdueBookings] = await Promise.all([
+      this.prisma.equipment.findUnique({
+        where: { id: equipmentId, status: 'active' },
+        select: {
+          equipmentTags: {
+            where: { status: 'available' },
+            orderBy: { tagCode: 'asc' },
+            select: {
+              id: true,
+              tagCode: true,
+              equipmentBookings: {
+                where: {
+                  status: { in: ['approved', 'picked_up'] },
+                  bookingDate: { lt: end.toDate() },
+                  returnDate: { gte: start.toDate() },
+                },
+                select: { bookingDate: true, returnDate: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.equipmentBooking.findMany({
+        where: {
+          equipmentId,
+          OR: [{ status: 'overDue' }, overduePickupWhere()],
+        },
+        select: { equipmentTagId: true },
+        distinct: ['equipmentTagId'],
+      }),
+    ]);
+    if (!equipment) {
+      throw new NotFoundException('ไม่พบอุปกรณ์');
+    }
+
+    const overdueTagIds = new Set(
+      overdueBookings.map((booking) => booking.equipmentTagId),
+    );
+    const tags = equipment.equipmentTags.map(({ id, tagCode }) => ({
+      id,
+      tagCode,
+    }));
+    const days = Array.from({ length: start.daysInMonth() }, (_, index) => {
+      const day = start.add(index, 'day');
+      const dayStart = day.toDate();
+      const nextDayStart = day.add(1, 'day').toDate();
+      const availableTagIds = equipment.equipmentTags
+        .filter(
+          (tag) =>
+            !overdueTagIds.has(tag.id) &&
+            !tag.equipmentBookings.some(
+              (booking) =>
+                booking.bookingDate < nextDayStart &&
+                booking.returnDate >= dayStart,
+            ),
+        )
+        .map((tag) => tag.id);
+
+      return {
+        date: day.format('YYYY-MM-DD'),
+        availableQty: availableTagIds.length,
+      };
+    });
+
+    return { equipmentId, month, tags, days };
   }
 
   async getTagAvailability(query: GetEquipmentTagAvailabilityQuery) {
@@ -280,110 +370,6 @@ export class EquipmentService {
     };
   }
 
-  async getConflictEquipment(
-    categoryId: string,
-    query: GetEquipmentAvailableQuery,
-  ) {
-    if (!categoryId || !query) return [];
-
-    const { bookingDate, returnDate } = query;
-
-    const conflict = await this.prisma.equipmentBooking.findMany({
-      where: {
-        equipment: {
-          category: {
-            mainCategoryId: categoryId,
-          },
-        },
-        OR: [
-          {
-            status: { in: ['approved', 'picked_up'] },
-            bookingDate: { lte: returnDate },
-            returnDate: { gte: bookingDate },
-          },
-          { status: 'overDue' },
-          overduePickupWhere(),
-        ],
-      },
-      select: {
-        equipmentTagId: true,
-      },
-    });
-
-    return conflict.map((c) => c.equipmentTagId);
-  }
-
-  async getEquipmentAvailable(
-    categoryId: string,
-    query: GetEquipmentAvailableQuery,
-  ) {
-    const busyTagIdsList = await this.getConflictEquipment(categoryId, query);
-    const busyTagIds = new Set(busyTagIdsList ?? []);
-
-    const data = await this.prisma.equipmentCategory.findUnique({
-      where: { id: categoryId },
-      select: {
-        id: true,
-        title: true,
-        mainImage: true,
-        equipmentSubCategories: {
-          select: {
-            id: true,
-            title: true,
-            status: true,
-            equipment: {
-              where: { status: 'active' },
-              select: {
-                id: true,
-                title: true,
-                mainImage: true,
-                description: true,
-                status: true,
-                subCategoryId: true,
-                equipmentTags: true,
-                borrowedQty: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!data) return { category: null };
-
-    const subCategory = data.equipmentSubCategories.map((subCate) => {
-      const equipments = subCate.equipment.map((eq) => {
-        const equipmentTags = eq.equipmentTags.map((tag) => ({
-          ...tag,
-          available: tag.status === 'available' && !busyTagIds.has(tag.id),
-        }));
-        const availableQty = equipmentTags.filter(
-          (tag) => tag.available,
-        ).length;
-
-        return {
-          ...eq,
-          equipmentTags,
-          totalStock: eq.equipmentTags.length,
-          borrowedQty: eq.borrowedQty,
-          availableQty,
-          isAvailable: availableQty > 0,
-        };
-      });
-
-      return {
-        ...subCate,
-        equipment: equipments,
-      };
-    });
-
-    return {
-      category: {
-        ...data,
-        equipmentSubCategories: subCategory,
-      },
-    };
-  }
 
   async getEquipmentTag(equipmentId: string): Promise<EquipmentTag[]> {
     const cacheKey = `equipment:tag:${equipmentId}`;

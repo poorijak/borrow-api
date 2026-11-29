@@ -13,6 +13,7 @@ import { R2Service } from 'src/common/cloudflare/r2.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { RedisService } from '@/redis/redis.service';
 import { LaboratoryGateway } from './laboratory.gateway';
+import dayjs from '@/common/libs/day';
 
 @Injectable()
 export class LaboratoryService {
@@ -212,6 +213,69 @@ export class LaboratoryService {
     await this.redis.set(cacheKey, result, 400);
 
     return result;
+  }
+
+  async getMonthlyLaboratoryAvailable(laboratoryId: string, month: string) {
+    if (
+      typeof month !== 'string' ||
+      month.length !== 7 ||
+      !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)
+    ) {
+      throw new BadRequestException('ระบุเดือนในรูปแบบ YYYY-MM');
+    }
+
+    const start = dayjs.tz(`${month}-01`);
+    const end = start.add(1, 'month');
+    const laboratoryAvailable = await this.prisma.laboratory.findUnique({
+      where: {
+        id: laboratoryId,
+        status: 'active',
+      },
+      select: {
+        labBookings: {
+          where: {
+            status: { in: ['approved', 'used'] },
+            bookingDate: {
+              gte: start.toDate(),
+              lt: end.toDate(),
+            },
+          },
+          select: {
+            bookingDate: true,
+            slot: true,
+          },
+        },
+      },
+    });
+
+    if (!laboratoryAvailable) {
+      throw new NotFoundException('ไม่พบห้องปฏิบัติการ');
+    }
+
+    const days = Array.from({ length: start.daysInMonth() }, (_, index) => {
+      const day = start.add(index, 'day');
+      const dayStart = day.toDate();
+      const nextDayStart = day.add(1, 'day').toDate();
+      const busySlots = new Set(
+        laboratoryAvailable.labBookings
+          .filter(
+            (booking) =>
+              booking.bookingDate >= dayStart &&
+              booking.bookingDate < nextDayStart,
+          )
+          .map((booking) => booking.slot),
+      );
+      const availableSlots = Object.values(TimeSlot).filter(
+        (slot) => !busySlots.has(slot),
+      );
+      return {
+        date: day.format('YYYY-MM-DD'),
+        availableSlots,
+        availableQty: availableSlots.length,
+      };
+    });
+
+    return { laboratoryId, month, days };
   }
 
   async findAll(params: {

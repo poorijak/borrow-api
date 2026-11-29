@@ -1,4 +1,5 @@
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { normalizeBagDate } from '@/common/libs/bag-date';
 import { IsDate, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -24,7 +25,7 @@ export class AddEquipmentSetItemsToBagDto {
     example: '2026-10-21T00:00:00+07:00',
     description: 'วันที่เริ่มใช้งาน / วันที่ยืม',
   })
-  @Type(() => Date)
+  @Transform(({ value }) => normalizeBagDate(value, 'start'))
   @IsDate()
   startDate!: Date;
 
@@ -34,7 +35,7 @@ export class AddEquipmentSetItemsToBagDto {
     example: '2026-10-23T00:00:00+07:00',
     description: 'วันที่คืน',
   })
-  @Type(() => Date)
+  @Transform(({ value }) => normalizeBagDate(value, 'end'))
   @IsDate()
   endDate!: Date;
 }
