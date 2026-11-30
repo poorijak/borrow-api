@@ -674,6 +674,7 @@ export class EquipmentService {
     const {
       status,
       categoryId,
+      mainCateId,
       subCategoryId,
       page = 1,
       limit = 10,
@@ -700,6 +701,9 @@ export class EquipmentService {
         mainCategoryId: { in: categoryId },
       };
     }
+    if (mainCateId) {
+      where.category = { mainCategoryId: mainCateId };
+    }
 
     if (subCategoryId && subCategoryId.length > 0) {
       where.subCategoryId = { in: subCategoryId };
@@ -714,6 +718,7 @@ export class EquipmentService {
     }
 
     const skip = (page - 1) * limit;
+    orderBy.push({ id: 'asc' });
 
     const [equipments, totalCount] = await Promise.all([
       this.getEquipments({ skip, limit, where, orderBy }),

@@ -1,5 +1,13 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { type QuerySortType, type ActiveStatus } from '@/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -16,13 +24,20 @@ export class GetEquipmentsQueryDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(1)
   limit: number = 10;
 
   @ApiProperty({ example: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(1)
   page: number = 1;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'กรองหมวดหลัก' })
+  @IsOptional()
+  @IsUUID()
+  mainCateId?: string;
 
   @ApiPropertyOptional({ example: 'subCategoryId' })
   @IsOptional()
