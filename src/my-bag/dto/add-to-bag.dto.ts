@@ -1,7 +1,16 @@
 import { TimeSlot } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { normalizeBagDate } from '@/common/libs/bag-date';
-import { IsDate, IsIn, IsOptional, IsString } from 'class-validator';
+import {
+  IsDate,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsArray,
+  ArrayNotEmpty,
+  ArrayMaxSize,
+  ArrayUnique,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AddToBagDto {
@@ -63,6 +72,20 @@ export class AddToBagDto {
     description: 'ช่วงเวลาที่จองห้องแล็บ',
   })
   @IsOptional()
-  @IsIn(['morning', 'afternoon'])
+  @IsIn(['morning', 'afternoon', 'full_day'])
   slot?: TimeSlot;
+
+  @ApiPropertyOptional({
+    enum: ['morning', 'afternoon'],
+    isArray: true,
+    example: ['morning', 'afternoon'],
+    description: 'เลือกหนึ่งหรือทั้งสองช่วง ใช้แทน slot',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(2)
+  @ArrayUnique()
+  @IsIn(['morning', 'afternoon'], { each: true })
+  slots?: Array<'morning' | 'afternoon'>;
 }

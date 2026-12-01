@@ -13,6 +13,7 @@ import {
   formatDateThaiFull,
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
+import { mergeBookings } from 'src/laboratory/merge-bookings';
 import { UserService } from 'src/user/user.service';
 import { type UpdateApprovalDto } from './dto/update-approval.dto';
 import { type AuthUser } from '@/types';
@@ -208,7 +209,9 @@ export class ApprovalService {
           ...labDetailData,
           teacherDetail: await getTeacherDetail(labDetailData.teacherId),
           subjectDetail: await getSubjectLabel(labDetailData.subjectId),
-          labBookings: labDetailData.labBookings.map((b) => ({
+          labBookings: mergeBookings(
+            labDetailData.labBookings,
+          ).map((b) => ({
             ...b,
             bookingDate: formatDateThaiFull(b.bookingDate),
           })),

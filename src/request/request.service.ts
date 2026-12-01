@@ -16,6 +16,7 @@ import {
   formatDateThaiFull,
   formatDateToDDMMYY,
 } from 'src/common/libs/formater/format.date';
+import { mergeBookings } from 'src/laboratory/merge-bookings';
 import { type GetRequestsQueryDto } from './dto/get-requests-query.dto';
 import {
   EquipmentStatus,
@@ -1145,7 +1146,7 @@ export class RequestService {
           ...labDetailData,
           teacherDetail: await getTeacherDetail(labDetailData.teacherId),
           subjectDetail: await getSubjectLabel(labDetailData.subjectId),
-          labBookings: labDetailData.labBookings.map((b) => ({
+          labBookings: mergeBookings(labDetailData.labBookings).map((b) => ({
             ...b,
             bookingDate: formatDateThaiFull(b.bookingDate),
           })),

@@ -69,7 +69,12 @@ export class LaboratoryService {
 
     const conflic = await this.prisma.labBooking.findMany({
       where: {
-        slot,
+        slot: {
+          in:
+            slot === 'full_day'
+              ? ['morning', 'afternoon', 'full_day']
+              : [slot, 'full_day'],
+        },
         bookingDate,
         status: {
           in: ['approved', 'used'],
@@ -83,12 +88,21 @@ export class LaboratoryService {
     return conflic;
   }
 
-  async checkBusyLab(labId: string, bookingDate: Date, slot: TimeSlot) {
+  async checkBusyLab(
+    labId: string,
+    bookingDate: Date,
+    slot: TimeSlot | TimeSlot[],
+  ) {
+    const slots = Array.isArray(slot) ? slot : [slot];
+    const conflictingSlot: TimeSlot[] = slots.includes('full_day')
+      ? ['morning', 'afternoon', 'full_day']
+      : [...slots, 'full_day'];
+
     const conflic = await this.prisma.labBooking.findFirst({
       where: {
         laboratoryId: labId,
         bookingDate,
-        slot,
+        slot: { in: conflictingSlot },
         status: { in: ['approved', 'used'] },
       },
     });
@@ -265,8 +279,9 @@ export class LaboratoryService {
           )
           .map((booking) => booking.slot),
       );
-      const availableSlots = Object.values(TimeSlot).filter(
-        (slot) => !busySlots.has(slot),
+
+      const availableSlots = [TimeSlot.morning, TimeSlot.afternoon].filter(
+        (slot) => !busySlots.has('full_day') && !busySlots.has(slot),
       );
       return {
         date: day.format('YYYY-MM-DD'),

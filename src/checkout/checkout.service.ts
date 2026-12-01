@@ -97,7 +97,6 @@ export class CheckoutService {
       (set) => set.isSelected,
     );
 
-    // create Equpment Request Item etc. equipment id  , quantity
     const createEquipmentRequestItem: {
       equipmentId: string;
       quantity: number;
@@ -209,12 +208,17 @@ export class CheckoutService {
                   createMany: {
                     data: userBag.labItems
                       .filter((lab) => lab.isSelected)
-                      .map((item) => ({
-                        laboratoryId: item.labId,
-                        bookingDate: item.date,
-                        slot: item.slot,
-                        expiresAt: expiresDate,
-                      })),
+                      .flatMap((item) =>
+                        (item.slot === 'full_day'
+                          ? (['morning', 'afternoon'] as const)
+                          : [item.slot]
+                        ).map((slot) => ({
+                          laboratoryId: item.labId,
+                          bookingDate: item.date,
+                          slot,
+                          expiresAt: expiresDate,
+                        })),
+                      ),
                   },
                 },
               },

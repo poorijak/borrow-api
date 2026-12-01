@@ -172,7 +172,10 @@ export class BagLabItemEntity {
   @ApiProperty({ example: '2024-01-01' })
   date: string;
 
-  @ApiProperty({ example: 'morning', enum: ['morning', 'afternoon'] })
+  @ApiProperty({
+    example: 'morning',
+    enum: ['morning', 'afternoon', 'full_day'],
+  })
   slot: string;
 
   @ApiProperty({ example: true })

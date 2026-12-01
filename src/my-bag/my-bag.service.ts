@@ -80,35 +80,52 @@ export class MyBagService {
     }
 
     if (labId) {
-      if (!slot || !startDate) {
+      if ((!slot && !data.slots?.length) || !startDate) {
         throw new BadRequestException(
           'กรุณาระบุวันที่และช่วงเวลาสำหรับจองห้องแล็บ',
         );
       }
 
-      const existingLab = await this.prisma.borrowBag.findUnique({
-        where: { id: myBag.id },
-        select: {
-          labItems: { where: { labId } },
-        },
-      });
-
-      if (existingLab?.labItems.length) {
-        throw new BadRequestException('มีห้องนี้อยู่ในกระเป๋าแล้ว');
+      if (data.slots && slot) {
+        throw new BadRequestException('ระบุ slots หรือ slot อย่างใดอย่างหนึ่ง');
       }
-
+      const slots: TimeSlot[] =
+        data.slots ??
+        (slot === 'full_day' ? ['morning', 'afternoon'] : [slot!]);
       try {
-        const conflic = await this.labService.checkBusyLab(
-          labId,
-          startDate,
-          slot,
-        );
-
-        if (conflic) {
-          throw new BadRequestException('ห้องปฏิบัติการนี้ถูกจองไปแล้ว');
-        }
-
-        await this.upsertLabItem(myBag.id, labId, startDate, slot);
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM "BorrowBag" WHERE id = ${myBag.id} FOR UPDATE`,
+          );
+          const existing = await tx.bagLabItem.findFirst({
+            where: {
+              bagId: myBag.id,
+              labId,
+              date: startDate,
+              slot: { in: [...slots, 'full_day'] },
+            },
+          });
+          if (existing)
+            throw new BadRequestException(
+              'มีห้องและช่วงเวลานี้อยู่ในกระเป๋าแล้ว',
+            );
+          const conflict = await this.labService.checkBusyLab(
+            labId,
+            startDate,
+            slots,
+          );
+          if (conflict)
+            throw new BadRequestException('ห้องปฏิบัติการนี้ถูกจองไปแล้ว');
+          await tx.bagLabItem.createMany({
+            data: slots.map((selectedSlot) => ({
+              bagId: myBag.id,
+              labId,
+              date: startDate,
+              slot: selectedSlot,
+              isSelected: false,
+            })),
+          });
+        });
       } catch (error) {
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -393,6 +410,25 @@ export class MyBagService {
         };
       }),
     );
+    const mergedLabItems = formattedLabItems.flatMap((item, index, items) => {
+      const otherSlot = items.find(
+        (other) =>
+          other.labId === item.labId &&
+          other.date === item.date &&
+          ((item.slot === 'morning' && other.slot === 'afternoon') ||
+            (item.slot === 'afternoon' && other.slot === 'morning')),
+      );
+      if (!otherSlot) return [item];
+      if (items.indexOf(otherSlot) < index) return [];
+      return [
+        {
+          ...item,
+          slot: 'full_day' as TimeSlot,
+          status: item.status || otherSlot.status,
+          isSelected: item.isSelected && otherSlot.isSelected,
+        },
+      ];
+    });
 
     const { equipmentEntity } = await generateEquipmentEntity({
       prisma: this.prisma,
@@ -412,7 +448,7 @@ export class MyBagService {
       ...bagData,
       equipmentCount: equimpentItemSum + equipmentSetCount,
       equipmentEntity,
-      labItems: formattedLabItems,
+      labItems: mergedLabItems,
     };
   }
 
@@ -690,9 +726,16 @@ export class MyBagService {
 
   async deleteBagItem(itemId: string, type: BagItemType) {
     if (type === 'lab') {
-      const labItem = await this.prisma.bagLabItem.delete({
+      const labItem = await this.prisma.bagLabItem.findUniqueOrThrow({
         where: { id: itemId },
         include: { borrowBag: { select: { userId: true, id: true } } },
+      });
+      await this.prisma.bagLabItem.deleteMany({
+        where: {
+          bagId: labItem.bagId,
+          labId: labItem.labId,
+          date: labItem.date,
+        },
       });
       if (labItem.borrowBag) {
         await this.syncBagTotals(labItem.borrowBag.id);
@@ -744,15 +787,20 @@ export class MyBagService {
     if (type === 'lab') {
       const item = await this.prisma.bagLabItem.findUnique({
         where: { id: itemId },
-        select: { id: true, isSelected: true },
+        select: {
+          bagId: true,
+          labId: true,
+          date: true,
+          isSelected: true,
+        },
       });
 
       if (!item) {
         throw new NotFoundException('ไม่พบรายการนี้ในกระเป๋า');
       }
 
-      return this.prisma.bagLabItem.update({
-        where: { id: item.id },
+      return this.prisma.bagLabItem.updateMany({
+        where: { bagId: item.bagId, labId: item.labId, date: item.date },
         data: { isSelected: !item.isSelected },
       });
     }
