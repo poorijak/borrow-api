@@ -1,6 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import { createHash } from 'node:crypto';
-import { R2Service } from '../../src/common/cloudflare/r2.service';
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  S3Client,
+} from '@aws-sdk/client-s3';
 
 const equipmentTitles = [
   'CANON EOS R6',
@@ -10,13 +14,26 @@ const equipmentTitles = [
 ];
 
 export async function seedDocuments(prisma: PrismaClient) {
-  const r2 = new R2Service();
+  const r2 = new S3Client({
+    region: 'auto',
+    endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: process.env.R2_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
+    },
+  });
 
   for (const title of equipmentTitles) {
     const equipment = await prisma.equipment.findFirst({ where: { title } });
     if (!equipment) throw new Error(`Equipment not found: ${title}`);
 
-    const result = await r2.getFolderPrefix(`document/${title}/`);
+    const result = await r2.send(
+      new ListObjectsV2Command({
+        Bucket: process.env.R2_BUCKET,
+        Prefix: `document/${title}/`,
+        MaxKeys: 1,
+      }),
+    );
     const key = result.Contents?.[0]?.Key;
     if (!key) throw new Error(`Document not found in R2: document/${title}/`);
 
@@ -25,14 +42,15 @@ export async function seedDocuments(prisma: PrismaClient) {
     });
     if (existing) continue;
 
-    const { stream } = await r2.getObjectStream(key);
-    const hash = createHash('sha256');
-    let sizeBytes = 0n;
-    for await (const chunk of stream) {
-      const buffer = Buffer.from(chunk);
-      hash.update(buffer);
-      sizeBytes += BigInt(buffer.length);
-    }
+    const { Body } = await r2.send(
+      new GetObjectCommand({
+        Bucket: process.env.R2_BUCKET,
+        Key: key,
+      }),
+    );
+    if (!Body) throw new Error(`Empty R2 response for: ${key}`);
+    const buffer = await Body.transformToByteArray();
+    const sizeBytes = BigInt(buffer.length);
 
     await prisma.documents.upsert({
       where: { storageKey: key },
@@ -43,7 +61,7 @@ export async function seedDocuments(prisma: PrismaClient) {
         storageKey: key,
         mimeType: 'application/pdf',
         sizeBytes,
-        fileHash: hash.digest('hex'),
+        fileHash: createHash('sha256').update(buffer).digest('hex'),
         equipmentId: equipment.id,
         documentType: 'MANUFACTURER_MANUAL',
         status: 'UPLOADED',
