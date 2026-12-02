@@ -6,6 +6,7 @@ import { seedEquipmentSet } from './equipment-set.seed';
 import { seedCourse } from './course.seed';
 import { seedLaboratory } from './laboratory.seed';
 import { seedUser } from './user.seed';
+import { seedDocuments } from './documents.seed';
 
 export async function runSeeds(prisma: PrismaClient) {
   console.log('🌱 Start seeding...');
@@ -17,6 +18,7 @@ export async function runSeeds(prisma: PrismaClient) {
   await seedEquipmentSet(prisma);
   await seedCourse(prisma);
   await seedLaboratory(prisma);
+  await seedDocuments(prisma);
 
   console.log('✅ Seeding completed');
 }

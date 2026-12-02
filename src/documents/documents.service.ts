@@ -259,30 +259,45 @@ export class DocumentsService {
 
     const id = randomUUID();
     const originalFilename = file.originalname;
+
     const folder = equipment
       ? `${equipment.title}`
       : lab
         ? `${lab.name}`
-        : `${id}`;
-    const key = `document/${folder}/${id}`;
-    const uploaded = await this.r2.uploadDocument({
-      key,
-      body: file.buffer,
-      contentType: 'application/pdf',
-      contentLength: file.buffer.length,
-    });
+        : `${title}`;
+    const existing = await this.r2.getFolderPrefix(`document/${folder}/`);
+    let key = existing.Contents?.[0]?.Key;
+    const reusedObject = Boolean(key);
+    let storedBuffer = file.buffer;
 
-    let document: documents | null = null;
+    if (key) {
+      const { stream } = await this.r2.getObjectStream(key);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+      storedBuffer = Buffer.concat(chunks);
+    }
+
+    if (!key) {
+      const uploaded = await this.r2.uploadDocument({
+        key: `document/${folder}/${id}`,
+        body: file.buffer,
+        contentType: 'application/pdf',
+        contentLength: file.buffer.length,
+      });
+      key = uploaded.key;
+    }
+
+    let document: documents;
     try {
       document = await this.prisma.documents.create({
         data: {
           id,
           title,
           originalFilename,
-          storageKey: uploaded.key,
+          storageKey: key,
           mimeType: 'application/pdf',
-          sizeBytes: BigInt(file.buffer.length),
-          fileHash: createHash('sha256').update(file.buffer).digest('hex'),
+          sizeBytes: BigInt(storedBuffer.length),
+          fileHash: createHash('sha256').update(storedBuffer).digest('hex'),
           status: 'UPLOADED',
           embeddingModel,
           equipmentId: equipment?.id,
@@ -291,15 +306,13 @@ export class DocumentsService {
         },
       });
     } catch (error) {
-      try {
-        await this.r2.deleteObject(uploaded.key);
-      } catch (cleanupError) {
-        this.logger.error(
-          `R2 cleanup failed for ${uploaded.key}`,
-          cleanupError,
-        );
+      if (!reusedObject) {
+        try {
+          await this.r2.deleteObject(key);
+        } catch (cleanupError) {
+          this.logger.error(`R2 cleanup failed for ${key}`, cleanupError);
+        }
       }
-
       throw error;
     }
 

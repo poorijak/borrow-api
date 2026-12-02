@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
@@ -46,6 +47,16 @@ export class R2Service {
         secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
       },
     });
+  }
+
+  async getFolderPrefix(folderName: string) {
+    return await this.s3.send(
+      new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: folderName,
+        MaxKeys: 1,
+      }),
+    );
   }
 
   async uploadProcessedImage(file: Express.Multer.File) {
