@@ -23,6 +23,7 @@ export class UserService {
     const user = await this.prisma.user.create({
       data,
     });
+    await this.redis.delPattern('user:list:*');
     return user;
   }
 
@@ -34,6 +35,7 @@ export class UserService {
 
   async update(id: string, data: Prisma.UserUpdateInput) {
     const user = await this.prisma.user.update({ where: { id }, data });
+    await this.redis.delPattern('user:list:*');
     return user;
   }
 
@@ -126,12 +128,23 @@ export class UserService {
   }
 
   async findInstrutorMany() {
-    return await this.prisma.user.findMany({
+    const cacheKey = 'user:list:instructors';
+    const cached =
+      await this.redis.get<
+        Awaited<ReturnType<UserService['findInstrutorMany']>>
+      >(cacheKey);
+    if (cached) return cached;
+    const instructors = await this.prisma.user.findMany({
       where: { role: 'instructor' },
     });
+    await this.redis.set(cacheKey, instructors);
+    return instructors;
   }
 
   async getPaginatedStaff(query: GetStaffQueryDto) {
+    const cacheKey = `user:list:staff:${JSON.stringify(query)}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const { page = 1, limit, role, search, createdAt, updatedAt } = query;
 
     const where: Prisma.UserWhereInput = { role: { not: 'student' } };
@@ -164,7 +177,7 @@ export class UserService {
       this.getUserCount(where),
     ]);
 
-    return {
+    const result = {
       data: staffs,
       meta: {
         totalCount,
@@ -172,8 +185,13 @@ export class UserService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+    await this.redis.set(cacheKey, result, 60);
+    return result;
   }
   async getPaginatedStudent(query: GetStudentQueryDto) {
+    const cacheKey = `user:list:student:${JSON.stringify(query)}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const {
       page = 1,
       limit,
@@ -212,7 +230,7 @@ export class UserService {
       this.getUserCount({ ...where, role: 'student' }),
     ]);
 
-    return {
+    const result = {
       data: students,
       meta: {
         totalCount,
@@ -220,6 +238,8 @@ export class UserService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+    await this.redis.set(cacheKey, result, 60);
+    return result;
   }
 
   async getUserCount(where: Prisma.UserWhereInput) {
@@ -237,7 +257,9 @@ export class UserService {
       throw new BadRequestException('กรุณาเลือกบทบาทอื่น');
     }
 
-    return await this.prisma.user.update({ where: { id }, data });
+    const user = await this.prisma.user.update({ where: { id }, data });
+    await this.redis.delPattern('user:list:*');
+    return user;
   }
 
   async checkIfModerater(userId: string): Promise<boolean> {

@@ -30,6 +30,7 @@ import { type AuthUser } from '@/types';
 @ApiTags('User')
 @Controller('user')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
+@Roles(Role.ADMIN)
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
@@ -45,6 +46,7 @@ export class UserController {
   }
 
   @Get('/userProfile')
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.INSTRUCTOR, Role.STUDENT)
   @ApiResponse({
     status: 200,
     type: UserProfileEntity,

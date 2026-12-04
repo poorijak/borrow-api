@@ -7,12 +7,18 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { type GetCourseQueryDTO } from './dto/get-course-query.dto';
 import { formatDateToDDMMYY } from 'src/common/libs/formater/format.date';
+import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
 export class CourseService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
   async create(data: Prisma.CourseCreateInput) {
-    return await this.prisma.course.create({ data });
+    const course = await this.prisma.course.create({ data });
+    await this.redis.delPattern('course:*');
+    return course;
   }
 
   async udpate(id: string, data: Prisma.CourseUpdateInput) {
@@ -35,10 +41,12 @@ export class CourseService {
       }
     }
 
-    return await this.prisma.course.update({
+    const course = await this.prisma.course.update({
       where: { id: existingCourse.id },
       data: { label: data.label, code: data.code },
     });
+    await this.redis.delPattern('course:*');
+    return course;
   }
 
   async findAll(params: {
@@ -73,6 +81,9 @@ export class CourseService {
   }
 
   async findList() {
+    const cacheKey = 'course:list';
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const courses = await this.prisma.course.findMany({
       where: {
         status: 'active',
@@ -82,10 +93,12 @@ export class CourseService {
       },
     });
 
-    return courses.map((course) => ({
+    const result = courses.map((course) => ({
       ...course,
       displayName: `${course.code} || ${course.label}`,
     }));
+    await this.redis.set(cacheKey, result);
+    return result;
   }
 
   async findById(id: string) {
@@ -97,6 +110,9 @@ export class CourseService {
   }
 
   async getPaginatedCourse(query: GetCourseQueryDTO) {
+    const cacheKey = `course:page:${JSON.stringify(query)}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const { search, status, page, limit } = query;
 
     const where: Prisma.CourseWhereInput = {};
@@ -119,7 +135,7 @@ export class CourseService {
       this.courseCount(),
     ]);
 
-    return {
+    const result = {
       data: courses,
       meta: {
         totalCount,
@@ -127,6 +143,8 @@ export class CourseService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+    await this.redis.set(cacheKey, result);
+    return result;
   }
 
   async updateStatus(id: string, data: Prisma.CourseUpdateInput) {
@@ -139,10 +157,14 @@ export class CourseService {
     if (typeof data.status === 'string' && course.status === data.status) {
       throw new BadRequestException('กรุณาเลือกสถานะอื่น');
     }
-    return await this.prisma.course.update({ where: { id }, data });
+    const updated = await this.prisma.course.update({ where: { id }, data });
+    await this.redis.delPattern('course:*');
+    return updated;
   }
 
   async deleteCourse(id: string) {
-    return await this.prisma.course.delete({ where: { id } });
+    const deleted = await this.prisma.course.delete({ where: { id } });
+    await this.redis.delPattern('course:*');
+    return deleted;
   }
 }

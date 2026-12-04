@@ -13,6 +13,7 @@ export class PapedAiController {
   constructor(private readonly papedAiService: PapedAiService) {}
 
   @Get('embedding-model')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   getEmbeddingModel() {
     return this.papedAiService.getEmbeddingModel();
   }

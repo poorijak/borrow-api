@@ -24,9 +24,12 @@ import { type AuthUser, type User } from '@/types';
 import { ApiBody, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BorrowRequestResponse } from './entities/request.entity';
 import { GetEquipmentTagAvailabilityQuery } from './dto/equipment-replacement-options.dto';
+import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('Request')
 @Controller('request')
+@UseGuards(AuthGuard('jwt'), RoleGuard)
+@Roles(Role.ADMIN)
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
 
@@ -72,7 +75,7 @@ export class RequestController {
 
   @Patch(':requestId/equipment-items/:itemId')
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiParam({ name: 'requestId', description: 'Request ID' })
   @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
   @ApiBody({ type: CustomEquipmentItemDto })
@@ -96,7 +99,7 @@ export class RequestController {
 
   @Post(':requestId/equipment-items')
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiParam({ name: 'requestId', description: 'Request ID' })
   @ApiBody({ type: AddEquipmentItemDto })
   @ApiResponse({
@@ -121,7 +124,7 @@ export class RequestController {
 
   @Delete(':requestId/equipment-items/:itemId')
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiParam({ name: 'requestId', description: 'Request ID' })
   @ApiParam({ name: 'itemId', description: 'Equipment request item ID' })
   @ApiResponse({
@@ -142,6 +145,7 @@ export class RequestController {
   }
 
   @Get('admin')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiResponse({
     status: 200,
     type: BorrowRequestResponse,
@@ -153,6 +157,7 @@ export class RequestController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.INSTRUCTOR, Role.STUDENT)
   @ApiResponse({
     status: 200,
     type: BorrowRequestResponse,
@@ -160,6 +165,12 @@ export class RequestController {
   })
   findMyRequests(@GetUser() user: User, @Query() query: GetRequestsQueryDto) {
     return this.requestService.getMyPaginatedRequests(user.id, query);
+  }
+
+  @Get('me/:id')
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.INSTRUCTOR, Role.STUDENT)
+  findMyRequestById(@Param('id') id: string, @GetUser() user: AuthUser) {
+    return this.requestService.getRequestById(id, user.userId);
   }
 
   @Patch(':id/read')
@@ -257,6 +268,7 @@ export class RequestController {
   }
 
   @Get(':id')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiParam({ name: 'id', type: String, description: 'Request ID' })
   @ApiResponse({
     status: 200,

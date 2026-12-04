@@ -69,6 +69,7 @@ export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
   @Get()
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiOperation({
     summary: 'รายการเอกสารแบบแบ่งหน้า',
     description:
@@ -88,6 +89,7 @@ export class DocumentsController {
   }
 
   @Get(':id')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiOperation({ summary: 'รายละเอียดเอกสารตาม ID' })
   @ApiParam({
     name: 'id',
@@ -112,6 +114,7 @@ export class DocumentsController {
   }
 
   @Get(':id/file')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'โหลดไฟล์ PDF จาก R2 สำหรับแสดงตัวอย่าง' })
   @ApiParam({ name: 'id', format: 'uuid', description: 'รหัสเอกสาร' })
@@ -128,6 +131,7 @@ export class DocumentsController {
   }
 
   @Get(':id/progress')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   async getProgress(@Param('id', new ParseUUIDPipe()) documentId: string) {
     return this.documentsService.getProgress(documentId);
   }

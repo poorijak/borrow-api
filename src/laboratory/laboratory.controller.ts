@@ -42,7 +42,7 @@ import {
 @ApiTags('Laboratory')
 @Controller('laboratory')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
-@Roles(Role.ADMIN, Role.MODERATOR)
+@Roles(Role.ADMIN)
 export class LaboratoryController {
   constructor(private readonly laboratoryService: LaboratoryService) {}
 
@@ -118,6 +118,7 @@ export class LaboratoryController {
   }
 
   @Get('admin')
+  @Roles(Role.ADMIN, Role.MODERATOR)
   @ApiResponse({
     status: 200,
     type: LaboratoryResponse,

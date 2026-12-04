@@ -33,7 +33,7 @@ import {
 @ApiTags('Course')
 @Controller('course')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
-@Roles(Role.ADMIN, Role.INSTRUCTOR)
+@Roles(Role.ADMIN)
 export class CourseController {
   constructor(private readonly courseService: CourseService) {}
 

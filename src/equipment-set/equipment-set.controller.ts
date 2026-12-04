@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { EquipmentSetService } from './equipment-set.service';
 import { Roles } from '@/common/decorators/role.decorator';
@@ -36,9 +37,13 @@ import {
   EquipmentSetEntity,
   EquipmentSetResponseEntity,
 } from './entities/equipment-set.entity';
+import { AuthGuard } from '@nestjs/passport';
+import { RoleGuard } from '@/common/guards/role.guard';
 
 @ApiTags('Equipment Set')
 @Controller('equipment-set')
+@UseGuards(AuthGuard('jwt'), RoleGuard)
+@Roles(Role.ADMIN)
 export class EquipmentSetController {
   constructor(private readonly equipmentSetService: EquipmentSetService) {}
 
@@ -93,6 +98,7 @@ export class EquipmentSetController {
   }
 
   @Get()
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.INSTRUCTOR, Role.STUDENT)
   @ApiResponse({
     status: 200,
     type: EquipmentSetResponseEntity,
@@ -105,7 +111,7 @@ export class EquipmentSetController {
   }
 
   @Patch('/details')
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiBody({
     schema: {
       type: 'object',
@@ -131,7 +137,7 @@ export class EquipmentSetController {
   }
 
   @Patch(':id/status')
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiParam({ name: 'id', type: String, description: 'Equipment Set ID' })
   @ApiBody({
     schema: {
@@ -156,7 +162,7 @@ export class EquipmentSetController {
   }
 
   @Post('/equipmentItem')
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiBody({
     schema: {
       type: 'object',
@@ -177,7 +183,7 @@ export class EquipmentSetController {
   }
 
   @Delete(':id')
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN)
   @ApiParam({ name: 'id', type: String, description: 'Equipment Set ID' })
   @ApiResponse({ status: 200, description: 'Equipment set deleted' })
   deleteEquipmentSet(@Param('id') id: string) {

@@ -955,9 +955,9 @@ export class RequestService {
     return { request };
   }
 
-  async getRequestById(requestId: string) {
-    const request = await this.prisma.borrowRequest.findUnique({
-      where: { id: requestId },
+  async getRequestById(requestId: string, userId?: string) {
+    const request = await this.prisma.borrowRequest.findFirst({
+      where: { id: requestId, userId },
       select: {
         id: true,
         isRead: true,

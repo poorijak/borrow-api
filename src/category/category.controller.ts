@@ -37,7 +37,7 @@ import {
 
 @ApiTags('Categories')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
-@Roles(Role.ADMIN, Role.MODERATOR)
+@Roles(Role.ADMIN)
 @Controller('categories')
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}

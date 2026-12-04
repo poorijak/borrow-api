@@ -39,7 +39,7 @@ import {
 
 @Controller('equipment')
 @UseGuards(AuthGuard('jwt'), RoleGuard)
-@Roles(Role.ADMIN, Role.INSTRUCTOR)
+@Roles(Role.ADMIN)
 export class EquipmentController {
   constructor(private readonly equipmentService: EquipmentService) {}
 

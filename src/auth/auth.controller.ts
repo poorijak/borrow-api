@@ -22,6 +22,7 @@ import { GetTokenDto } from './dto/get-token.dto';
 import { GetTokenResponseEntity } from './entities/auth.entity';
 import { Roles } from '@/common/decorators/role.decorator';
 import { Role } from '@/admin/role.enum';
+import { RoleGuard } from '@/common/guards/role.guard';
 
 type GoogleRequest = ExpressRequest & {
   user: googleUser;
@@ -144,6 +145,7 @@ export class AuthController {
 
   @Roles(Role.ADMIN)
   @Post('token')
+  @UseGuards(AuthGuard('jwt'), RoleGuard)
   @ApiOperation({ summary: 'Generate access token by userId (Dev/Test)' })
   @ApiResponse({
     status: 201,

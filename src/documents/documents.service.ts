@@ -21,6 +21,7 @@ import { DocumentProducer } from '@/queue/producers/document.producer';
 import { FindDocumentsDto } from './dto/find-documents.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentsGateway } from './documents.gateway';
+import { RedisService } from '@/redis/redis.service';
 
 export interface PdfUploadFile {
   originalname: string;
@@ -38,6 +39,7 @@ export class DocumentsService {
     private readonly r2: R2Service,
     private readonly documentProducer: DocumentProducer,
     private readonly documentsGateway: DocumentsGateway,
+    private readonly redis: RedisService,
   ) {}
 
   async getProgress(documentId: string) {
@@ -63,6 +65,9 @@ export class DocumentsService {
     equipmentId,
     documentType,
   }: FindDocumentsDto) {
+    const cacheKey = `documents:list:${JSON.stringify({ page, limit, equipmentId, documentType })}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const where: Prisma.documentsWhereInput = { equipmentId, documentType };
     const [documents, totalCount] = await this.prisma.$transaction([
       this.prisma.documents.findMany({
@@ -90,7 +95,7 @@ export class DocumentsService {
       this.prisma.documents.count({ where }),
     ]);
 
-    return {
+    const result = {
       data: documents.map((document) => ({
         ...document,
         sizeBytes: document.sizeBytes.toString(),
@@ -102,9 +107,14 @@ export class DocumentsService {
         totalPage: Math.ceil(totalCount / limit),
       },
     };
+    await this.redis.set(cacheKey, result, 30);
+    return result;
   }
 
   async findDocument(id: string) {
+    const cacheKey = `documents:detail:${id}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return cached;
     const document = await this.prisma.documents.findUnique({
       where: { id },
       include: {
@@ -113,7 +123,9 @@ export class DocumentsService {
       },
     });
     if (!document) throw new NotFoundException('ไม่พบเอกสารนี้');
-    return { ...document, sizeBytes: document.sizeBytes.toString() };
+    const result = { ...document, sizeBytes: document.sizeBytes.toString() };
+    await this.redis.set(cacheKey, result, 30);
+    return result;
   }
 
   async downloadPdf(id: string) {
@@ -156,6 +168,7 @@ export class DocumentsService {
     await this.documentProducer.removeDocumentJob(id);
     await this.r2.deleteObject(document.storageKey);
     await this.prisma.documents.delete({ where: { id } });
+    await this.redis.delPattern('documents:*');
     this.documentsGateway.notifyDocumentUpdated(id);
     return { success: true };
   }
@@ -194,6 +207,7 @@ export class DocumentsService {
           : {}),
       },
     });
+    await this.redis.delPattern('documents:*');
     this.documentsGateway.notifyDocumentUpdated(id);
     return this.findDocument(id);
   }
@@ -316,6 +330,7 @@ export class DocumentsService {
       throw error;
     }
 
+    await this.redis.delPattern('documents:list:*');
     await this.documentProducer.addSendProcessingDocument(document.id);
     this.documentsGateway.notifyDocumentUpdated(document.id);
     return { ...document, sizeBytes: document.sizeBytes.toString() };

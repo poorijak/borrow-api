@@ -13,6 +13,7 @@ import {
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { Readable } from 'node:stream';
 import type { DocumentsGateway } from './documents.gateway';
+import type { RedisService } from '../redis/redis.service';
 
 jest.mock('prisma/prisma.service', () => ({ PrismaService: class {} }), {
   virtual: true,
@@ -45,6 +46,11 @@ describe('Document list', () => {
       r2 as unknown as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
 
     const file = await service.downloadPdf('doc');
@@ -68,6 +74,11 @@ describe('Document list', () => {
       r2 as unknown as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
 
     await expect(service.downloadPdf('missing')).rejects.toThrow(
@@ -94,6 +105,11 @@ describe('Document list', () => {
         {} as R2Service,
         {} as DocumentProducer,
         { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+        {
+          get: jest.fn().mockResolvedValue(null),
+          set: jest.fn(),
+          delPattern: jest.fn(),
+        } as unknown as RedisService,
       ),
     };
   };
@@ -200,6 +216,11 @@ describe('Document list', () => {
       r2 as unknown as R2Service,
       producer as unknown as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     return { prisma, r2, producer, service };
   };
@@ -288,6 +309,11 @@ describe('Document list', () => {
         {} as R2Service,
         producer as unknown as DocumentProducer,
         { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+        {
+          get: jest.fn().mockResolvedValue(null),
+          set: jest.fn(),
+          delPattern: jest.fn(),
+        } as unknown as RedisService,
       );
       await expect(service.getProgress('doc')).resolves.toEqual({
         documentId: 'doc',
@@ -311,6 +337,11 @@ describe('Document list', () => {
       {} as R2Service,
       producer as unknown as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     await expect(service.getProgress('doc')).resolves.toEqual(result);
     expect(producer.getProgress).toHaveBeenCalledWith('doc');
@@ -326,6 +357,11 @@ describe('Document list', () => {
       {} as R2Service,
       producer as unknown as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     await expect(service.getProgress('missing')).rejects.toThrow(
       NotFoundException,
@@ -346,6 +382,11 @@ describe('Document list', () => {
       {} as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     const result = await service.findDocument('doc');
     expect(prisma.documents.findUnique).toHaveBeenCalledWith(
@@ -364,6 +405,11 @@ describe('Document list', () => {
       {} as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     await expect(service.findDocument('missing')).rejects.toThrow(
       NotFoundException,
@@ -385,6 +431,11 @@ describe('Document list', () => {
       {} as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     const filter = {
       page: 2,
@@ -431,6 +482,11 @@ describe('Document list', () => {
       {} as R2Service,
       {} as DocumentProducer,
       { notifyDocumentUpdated: jest.fn() } as unknown as DocumentsGateway,
+      {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn(),
+        delPattern: jest.fn(),
+      } as unknown as RedisService,
     );
     const query = plainToInstance(FindDocumentsDto, {});
     expect(await validate(query)).toHaveLength(0);
