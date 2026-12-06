@@ -23,6 +23,7 @@ export const ReqStatus = {
   REJECTED: 'rejected',
   PARTIALLY_APPROVED: 'partially_approved',
   CANCELED: 'canceled',
+  EXPIRED: 'expired',
 } as const;
 
 export const EqStatus = {
